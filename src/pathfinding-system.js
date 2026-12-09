@@ -22,7 +22,7 @@
     );
   }
 
-  function segmentClear(entity, angle, radius, distance, obstacles, ignored) {
+  function segmentClear(entity, angle, radius, distance, obstacles, ignored, isAirborne) {
     const endX = entity.x + Math.cos(angle) * distance;
     const endY = entity.y + Math.sin(angle) * distance;
     const vx = endX - entity.x;
@@ -30,7 +30,14 @@
     const lengthSq = vx * vx + vy * vy || 1;
     let nearest = Infinity;
     for (const obstacle of obstacles || []) {
-      if (!obstacle || obstacle === entity || obstacle === ignored || obstacle.airborne) continue;
+      if (!obstacle || obstacle === entity || obstacle === ignored || (isAirborne ? isAirborne(obstacle) : obstacle.airborne)) continue;
+      if (obstacle.footprint && finite(obstacle.hp,1)>0 && !obstacle.dead) {
+        const footprint = global.BattleCollision.shape(obstacle);
+        const contact = global.BattleCollision.segmentContact(entity,{x:endX,y:endY},footprint,radius+4);
+        if (Number.isFinite(contact)) return { clear: false, clearance: -4, obstacle };
+        nearest = Math.min(nearest, global.BattleCollision.clearance({x:endX,y:endY},footprint)-radius);
+        continue;
+      }
       const blockRadius = obstacleRadius(obstacle);
       if (!blockRadius) continue;
       const t = Math.max(0, Math.min(1, ((obstacle.x - entity.x) * vx + (obstacle.y - entity.y) * vy) / lengthSq));
@@ -46,7 +53,7 @@
   function steerAngle(entity, desiredAngle, radius, options = {}) {
     const obstacles = options.obstacles || [];
     const lookAhead = Math.max(90, Math.min(360, finite(options.lookAhead, 190)));
-    const direct = segmentClear(entity, desiredAngle, radius, lookAhead, obstacles, options.ignore);
+    const direct = segmentClear(entity, desiredAngle, radius, lookAhead, obstacles, options.ignore, options.isAirborne);
     const previous = memory.get(entity) || {};
     if (previous.side !== -1 && previous.side !== 1) previous.side = Math.random() < 0.5 ? -1 : 1;
     if (!Number.isFinite(previous.until)) previous.until = 0;
@@ -63,7 +70,7 @@
     for (const offset of offsets) {
       for (const side of [previous.side, -previous.side]) {
         const candidate = desiredAngle + offset * side;
-        const result = segmentClear(entity, candidate, radius, lookAhead * (offset > 1.4 ? 0.7 : 1), obstacles, options.ignore);
+        const result = segmentClear(entity, candidate, radius, lookAhead * (offset > 1.4 ? 0.7 : 1), obstacles, options.ignore, options.isAirborne);
         const persistence = side === previous.side ? 0.2 : 0;
         const score = (result.clear ? 5 : 0) + Math.min(2.5, finite(result.clearance, -30) / 45) - Math.abs(angleDifference(candidate, desiredAngle)) * 0.45 + persistence;
         if (!best || score > best.score) best = { angle: candidate, side, score };
@@ -91,17 +98,20 @@
     }
     const obstacles = options.obstacles || [];
     for (const obstacle of obstacles) {
-      if (!obstacle || obstacle === entity || obstacle === target || obstacle === options.ignore || obstacle.airborne) continue;
-      const reach = obstacleRadius(obstacle) + radius + 5;
+      if (!obstacle || obstacle === entity || obstacle === target || obstacle === options.ignore ||
+        (options.isAirborne ? options.isAirborne(obstacle) : obstacle.airborne)) continue;
+      const footprint = obstacle.footprint && finite(obstacle.hp,1)>0 && !obstacle.dead ? global.BattleCollision.shape(obstacle) : null;
+      const reach = (footprint ? Math.hypot(footprint.w,footprint.h) : obstacleRadius(obstacle)) + radius + 5;
       if (reach <= 0) continue;
-      const minX = Math.max(0, Math.floor((obstacle.x - reach) / cellSize));
-      const maxX = Math.min(columns - 1, Math.floor((obstacle.x + reach) / cellSize));
-      const minY = Math.max(0, Math.floor((obstacle.y - reach) / cellSize));
-      const maxY = Math.min(rows - 1, Math.floor((obstacle.y + reach) / cellSize));
+      const center=footprint||obstacle;
+      const minX = Math.max(0, Math.floor((center.x - reach) / cellSize));
+      const maxX = Math.min(columns - 1, Math.floor((center.x + reach) / cellSize));
+      const minY = Math.max(0, Math.floor((center.y - reach) / cellSize));
+      const maxY = Math.min(rows - 1, Math.floor((center.y + reach) / cellSize));
       for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
         const px = Math.min(width - radius, x * cellSize + cellSize / 2);
         const py = Math.min(height - radius, y * cellSize + cellSize / 2);
-        if (Math.hypot(px - obstacle.x, py - obstacle.y) < reach) blocked[y * columns + x] = 1;
+        if (footprint ? global.BattleCollision.clearance({x:px,y:py},footprint)<radius+5 : Math.hypot(px - obstacle.x, py - obstacle.y) < reach) blocked[y * columns + x] = 1;
       }
     }
     function nearestFree(point) {
@@ -197,9 +207,9 @@
     }
     const obstacleMoved = state.path?.length && !segmentClear(entity,
       Math.atan2(state.path[0].y - entity.y, state.path[0].x - entity.x), radius,
-      Math.hypot(state.path[0].x - entity.x, state.path[0].y - entity.y), obstacles, options.ignore).clear;
+      Math.hypot(state.path[0].x - entity.x, state.path[0].y - entity.y), obstacles, options.ignore, options.isAirborne).clear;
     if (obstacleMoved || now > finite(state.expires)) state.path = null;
-    const blockedAhead = !segmentClear(entity, desired, radius, Math.min(distance, finite(options.lookAhead, 190)), obstacles, options.ignore).clear;
+    const blockedAhead = !segmentClear(entity, desired, radius, Math.min(distance, finite(options.lookAhead, 190)), obstacles, options.ignore, options.isAirborne).clear;
     if (!state.path && blockedAhead && now >= finite(state.nextPlan)) {
       if (now - planBudget.window >= 100) { planBudget.window = now; planBudget.count = 0; }
       if (planBudget.count < 2) {

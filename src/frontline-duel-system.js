@@ -45,6 +45,7 @@
   let canvas;
   let ctx;
   let active = false;
+  let view3D = null;
   let animationFrame = 0;
   let lastTime = 0;
   let state = null;
@@ -246,7 +247,7 @@
       state.effects.push({ type: 'delayedBlast', x: px, y: GROUND - 10, team, delay: index * 0.17, life: 1.4 + index * 0.17, max: 1.4 });
     }
     for (const unit of state.units) {
-      if (!unit.dead && unit.team === enemy && Math.abs(unit.x - x) < 92) damageUnit(unit, 125, { team, antiArmor: 1.2, antiFort: 1.4, role: 'artillery' });
+      if (!unit.dead && unit.team === enemy && Math.abs(unit.x - x) < 92) damageUnit(unit, 125, { team, x, antiArmor: 1.2, antiFort: 1.4, role: 'artillery', cause: 'artillery' });
     }
     const trench = state.trenches.find(item => Math.abs(item.x - x) < 5);
     if (trench?.owner === enemy) {
@@ -396,7 +397,8 @@
     state.effects.push({ type: 'hit', x: unit.x, y: unit.y - 20, team: unit.team, life: 0.22, max: 0.22 });
     if (unit.hp <= 0) {
       unit.dead = true;
-      unit.fade = 1.3;
+      if (def.kind === 'infantry') unit.death = global.InfantryDeath.frontline(attacker, unit);
+      unit.fade = unit.death ? global.InfantryDeath.sideLife : 1.3;
       state.teams[attacker?.team || otherTeam(unit.team)].kills++;
       state.teams[unit.team].lost++;
       state.effects.push({ type: def.kind === 'vehicle' ? 'blast' : 'fall', x: unit.x, y: unit.y, team: unit.team, life: def.kind === 'vehicle' ? 0.9 : 0.5, max: def.kind === 'vehicle' ? 0.9 : 0.5 });
@@ -453,22 +455,23 @@
     } else if (def.role === 'aa') {
       damage *= 0.35;
     }
-    queueHit(target, damage, { ...def, team: unit.team, type: unit.type });
+    const visualProjectile = target.airborne && def.role === 'mainTank'
+      ? 'bullet'
+      : !target.airborne && def.role === 'aa'
+        ? 'bullet'
+        : def.projectile || (def.role === 'sniper' ? 'sniper' : 'bullet');
+    const attacker = { ...def, team: unit.team, type: unit.type, x: unit.x, impactProjectile: visualProjectile };
+    queueHit(target, damage, attacker);
     unit.muzzle = def.projectile === 'shell' ? 0.14 : def.projectile === 'missile' ? 0.18 : 0.07;
     unit.recoil = def.projectile === 'shell' ? 1 : def.role === 'sniper' ? 0.45 : 0.18;
     if (def.suppress && !target.emplacement && !target.hq) target.suppressed = Math.max(target.suppressed || 0, def.suppress * 4);
     if (def.splash && !target.hq) {
       for (const other of state.units) {
         if (!other.dead && other.team !== unit.team && other !== target && Math.abs(other.x - target.x) < def.splash) {
-          queueHit(other, damage * 0.28, { ...def, team: unit.team });
+          queueHit(other, damage * 0.28, { ...attacker, impactX: target.x });
         }
       }
     }
-    const visualProjectile = target.airborne && def.role === 'mainTank'
-      ? 'bullet'
-      : !target.airborne && def.role === 'aa'
-        ? 'bullet'
-        : def.projectile || (def.role === 'sniper' ? 'sniper' : 'bullet');
     state.shots.push({
       x1: unit.x,
       y1: unit.y - (def.airborne ? 15 : def.kind === 'vehicle' ? 24 : 18),
@@ -597,7 +600,7 @@
           .filter(unit => !unit.dead && unit.team === enemy && !unitDefs[unit.type].airborne && Math.abs(unit.x - trench.x) < 310)
           .sort((a, b) => Math.abs(a.x - trench.x) - Math.abs(b.x - trench.x))[0];
         if (target) {
-          queueHit(target, unitDefs[target.type].armor ? 5 : 11, { team: trench.owner, role: 'mgTurret', antiArmor: 0.16 });
+          queueHit(target, unitDefs[target.type].armor ? 5 : 11, { team: trench.owner, x: trench.x, role: 'mgTurret', antiArmor: 0.16 });
           state.shots.push({ x1: trench.x - 18, y1: GROUND - 44, x2: target.x, y2: target.y - 15, life: 0.1, max: 0.1, team: trench.owner, projectile: 'bullet' });
           trench.mgFire = 0.22;
         }
@@ -607,7 +610,7 @@
           .filter(unit => !unit.dead && unit.team === enemy && unitDefs[unit.type].kind === 'vehicle' && !unitDefs[unit.type].airborne && Math.abs(unit.x - trench.x) < 390)
           .sort((a, b) => Math.abs(a.x - trench.x) - Math.abs(b.x - trench.x))[0];
         if (target) {
-          queueHit(target, 102, { team: trench.owner, role: 'atTurret', antiArmor: 1.65, projectile: 'shell' });
+          queueHit(target, 102, { team: trench.owner, x: trench.x, role: 'atTurret', antiArmor: 1.65, projectile: 'shell' });
           state.shots.push({ x1: trench.x + 20, y1: GROUND - 50, x2: target.x, y2: target.y - 18, life: 0.28, max: 0.28, team: trench.owner, projectile: 'shell' });
           trench.atFire = 2.6;
         }
@@ -628,7 +631,8 @@
         .sort((a, b) => Math.abs(a.x - hq.x) - Math.abs(b.x - hq.x))[0];
       if (groundTarget && hq.fire <= 0) {
         const damage = 15 + hq.level * 7;
-        queueHit(groundTarget, damage, { team, role: 'hqTurret', antiArmor: hq.level >= 3 ? 0.8 : 0.25 });
+        queueHit(groundTarget, damage, { team, x: hq.x, role: 'hqTurret',
+          impactProjectile: hq.level >= 3 ? 'shell' : 'bullet', antiArmor: hq.level >= 3 ? 0.8 : 0.25 });
         state.shots.push({ x1: hq.x, y1: GROUND - 72, x2: groundTarget.x, y2: groundTarget.y - 18, life: 0.15, max: 0.15, team, projectile: hq.level >= 3 ? 'shell' : 'bullet' });
         hq.fire = Math.max(0.24, 0.72 - hq.level * 0.08);
       }
@@ -2157,7 +2161,7 @@
     ctx.textAlign = 'left';
   }
 
-  function draw() {
+  function drawBattle() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     drawBackground();
     drawHeadquarters('red');
@@ -2175,6 +2179,27 @@
     if (state.phase === 'briefing') drawBriefing();
     if (state.paused) drawPause();
     if (state.phase === 'ended') drawEnded();
+  }
+
+  function fallback3D(error){
+    view3D?.dispose();
+    view3D=null;
+    if(error)console.warn('双人战线 3D 切换到 2D',error.message);
+    const toast=document.querySelector('#toast');
+    if(!toast)return;
+    const message='当前设备无法使用 3D，已切换到 2D 视图';
+    toast.textContent=message;
+    toast.classList.add('show');
+    setTimeout(()=>{if(toast.textContent===message)toast.classList.remove('show')},1800);
+  }
+
+  function draw(){
+    try{global.FrontlineVisuals.with3D(ctx,view3D,drawBattle)}
+    catch(error){
+      if(!view3D)throw error;
+      fallback3D(error);
+      drawBattle();
+    }
   }
 
   function loop(time) {
@@ -2340,7 +2365,7 @@
     if (active) return;
     const team = createTeam('red');
     global.GamePreparation.open({
-      mode: 'duel', modeName: '本地双人', title: '红蓝对抗 · 联合战线', duel: true,
+      mode: 'duel', modeName: '本地双人', title: '红蓝对抗 · 联合战线', duel: true, views: true,
       objective: '双方争夺战壕、部署部队，率先摧毁对方总部的一方获胜。',
       facts: [['双方开局点数', `${team.points} 点`], ['双方基础收入', `${team.income} 点每秒`], ['双方总部耐久', team.hq.maxHp], ['初始总部等级', `${team.hq.level} 级`]],
       groups: [{ title: '兵种与载具 · 按总部等级解锁', items: Object.values(unitDefs).map(unit => ({ name: unit.name, detail: `${unit.cost} 点 · 总部 ${unit.unlock} 级`, locked: unit.unlock > team.hq.level })) }],
@@ -2349,13 +2374,23 @@
       redControls: [['1–8', '购买当前页单位或升级'], ['9 / 0', '换页 / 循环阵地命令'], ['Q / E', '选择己方战壕'], ['Z / X / C / V', '后撤 / 驻守 / 集结 / 推进'], ['Enter', '准备 / 取消准备']],
       blueControls: [['鼠标', '点击单位卡加入出兵队列'], ['换页按钮', '切换步兵与装甲页面'], ['己方战壕', '选择升级和命令目标'], ['命令按钮', '下达后撤、驻守、集结、推进命令'], ['准备按钮', '准备 / 取消准备']],
     }, {
-      launch: startPreparedMatch,
+      launch: async (_,showStatus,view)=>{
+        if(view==='3d'){
+          const types=Object.keys(unitDefs).filter(type=>unitDefs[type].kind==='vehicle');
+          view3D=await global.Frontline3D.prepare(canvas,types,showStatus,fallback3D);
+        }
+        startPreparedMatch();
+        if(view3D)draw();
+      },
       cancel: () => {
         document.querySelector('#menu')?.classList.remove('hidden');
         document.querySelector('#overlay')?.classList.add('hidden');
         global.GameAudio?.setMode('menu');
       },
-      failed: () => { active = false; cancelAnimationFrame(animationFrame); animationFrame = 0; state = null; },
+      failed: () => {
+        active = false; cancelAnimationFrame(animationFrame); animationFrame = 0; state = null;
+        view3D?.dispose();view3D=null;
+      },
     });
   }
 
@@ -2383,6 +2418,7 @@
   function stop() {
     if (!active) return;
     active = false;
+    view3D?.dispose();view3D=null;
     cancelAnimationFrame(animationFrame);
     animationFrame = 0;
     state = null;

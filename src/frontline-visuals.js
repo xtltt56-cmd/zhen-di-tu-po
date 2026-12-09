@@ -2,6 +2,15 @@
   'use strict';
 
   const assets = {};
+  const activeViews = new WeakMap();
+
+  function with3D(ctx, view, draw){
+    if(!view)return draw();
+    view.begin();
+    activeViews.set(ctx,view);
+    try{draw()}finally{activeViews.delete(ctx)}
+    view.finish();
+  }
   const vehicleSizes = Object.freeze({
     humvee: 86,
     humvee_aa: 88,
@@ -94,6 +103,13 @@
     return Math.max(1, finite(unit?.maxHp, finite(unit?.max, finite(unit?.hp, 1))));
   }
 
+  function drawContactShadow(ctx,x,y,width,height){
+    ctx.fillStyle='#161a152d';
+    ctx.beginPath();
+    ctx.ellipse(x,y,width,height,0,0,Math.PI*2);
+    ctx.fill();
+  }
+
   function drawHealthBar(ctx, x, y, width, ratio, color, marker = true) {
     const safeRatio = clamp(finite(ratio, 0), 0, 1);
     ctx.save();
@@ -122,16 +138,18 @@
     const type = canonicalType(options.type || unit.type || unit.role);
     const visualType = type === 'commander' ? 'rifle' : type;
     const image = assets[`infantry-${visualType}`];
-    if (!ready(image)) return false;
+    const view=activeViews.get(ctx);
+    if (!view&&!ready(image)) return false;
 
     const side = sideOf(unit, options);
     const color = colorOf(unit, options);
     const height = finite(options.height, infantryHeights[type] || 78);
-    const width = height * image.naturalWidth / image.naturalHeight;
+    const width = ready(image)?height*image.naturalWidth/image.naturalHeight:height*.53;
     const alpha = unit.dead ? clamp(finite(unit.fade, 1), 0, 1) : 1;
-    const moving = options.moving !== undefined
+    const death = global.InfantryDeath.sidePose(unit);
+    const moving = !unit.dead && (options.moving !== undefined
       ? Boolean(options.moving)
-      : Boolean(unit.moving || finite(unit.visualSpeed, finite(unit._v4Speed, 0)) > 0.8);
+      : Boolean(unit.moving || finite(unit.visualSpeed, finite(unit._v4Speed, 0)) > 0.8));
     const time = finite(options.time, performance.now() / 1000);
     const phase = Number.isFinite(unit.visualPhase)
       ? unit.visualPhase
@@ -145,8 +163,8 @@
     const x = finite(options.x, finite(unit.x, 0));
     const y = finite(options.y, finite(unit.y, 0));
     const baseY = y + finite(options.baseOffset, 10) - bob;
-    const iw = image.naturalWidth;
-    const ih = image.naturalHeight;
+    const iw = image?.naturalWidth||1;
+    const ih = image?.naturalHeight||1;
     const legY = Math.floor(ih * 0.56);
     const half = Math.floor(iw / 2);
     const scale = height / ih;
@@ -154,14 +172,25 @@
     const swing = stride * 0.34;
     const firing = finite(unit.muzzle, 0) > 0 || Boolean(options.firing);
 
+    const model=view?.unit(unit,{type,side,x,y:baseY,height,moving,firing,alpha,color,vehicle:false,death});
+    if(!model){
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.fillStyle = `rgba(20,24,18,${moving ? 0.3 : 0.48})`;
     ctx.beginPath();
     ctx.ellipse(x, y + 12, moving ? 18 + Math.abs(stride) * 3 : 18, moving ? 4 : 6, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.translate(x, baseY);
-    if (unit.dead) ctx.rotate(side * 0.9);
+    ctx.translate(x + (death?.slide || 0), baseY - (death?.lift || 0));
+    if (death?.scatter && death.age >= global.InfantryDeath.burstAt) {
+      ctx.fillStyle = '#67644e';
+      for (let index=0; index<6; index++) {
+        const part=global.InfantryDeath.fragment(death.age,index,death.angle);
+        ctx.fillRect(part.x,part.y*.16-part.height*25,4+index%3,3+index%2);
+      }
+      ctx.restore();
+      return true;
+    }
+    if (death) ctx.rotate(death.direction * death.tilt);
     else if (moving) ctx.rotate(stride * 0.025);
     ctx.scale(side, 1);
     ctx.shadowColor = `${color}88`;
@@ -219,6 +248,7 @@
       ctx.fill();
     }
     ctx.restore();
+    }else drawContactShadow(ctx,x,baseY+3,16,4);
 
     if (!unit.dead && options.health !== false) {
       drawHealthBar(ctx, x, baseY - height - 8, finite(options.barWidth, 38), finite(unit.hp, maxHpOf(unit)) / maxHpOf(unit), color);
@@ -291,12 +321,13 @@
     const type = canonicalType(options.type || unit.type);
     const imageType = assetFile(type).replace('vehicle-', '');
     const image = assets[`vehicle-${imageType}`];
-    if (!ready(image)) return false;
+    const view=activeViews.get(ctx);
+    if (!view&&!ready(image)) return false;
 
     const side = sideOf(unit, options);
     const color = colorOf(unit, options);
     const width = finite(options.width, vehicleSizes[type] || 104);
-    const height = width * image.naturalHeight / image.naturalWidth;
+    const height = ready(image)?width*image.naturalHeight/image.naturalWidth:width*.52;
     const x = finite(options.x, finite(unit.x, 0));
     const y = finite(options.y, finite(unit.y, 0));
     const travel = finite(unit.visualTravel, finite(unit._v4Travel, finite(unit.walk, 0)));
@@ -309,6 +340,8 @@
       || Boolean(options.firing)
       || (Number.isFinite(unit.fire) && Number.isFinite(def.rate) && unit.fire > Math.max(0.025, def.rate - 0.095));
 
+    const model=view?.unit(unit,{type,side,x,y:baseY,width,height,moving,firing,alpha,color,vehicle:true,time:options.time});
+    if(!model){
     ctx.save();
     ctx.globalAlpha = alpha;
     if (type === 'apache') {
@@ -375,7 +408,11 @@
       ctx.ellipse(0, -height * 0.45, width * 0.45, height * 0.38, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    if (def.deploy && !unit.deployed) {
+    ctx.restore();
+    }else drawContactShadow(ctx,x,type==='apache'?finite(options.ground,baseY)+6:baseY+2,width*.39,6);
+    if (def.deploy && !unit.deployed && !unit.dead) {
+      ctx.save();
+      ctx.translate(x,baseY);
       ctx.fillStyle = 'rgba(8,12,9,.84)';
       ctx.fillRect(-23, -height - 17, 46, 13);
       ctx.strokeStyle = '#e2c36c';
@@ -385,8 +422,8 @@
       ctx.textAlign = 'center';
       ctx.fillText('满载步兵', 0, -height - 8);
       ctx.textAlign = 'left';
+      ctx.restore();
     }
-    ctx.restore();
 
     if (!unit.dead && options.health !== false) {
       const barWidth = type === 'apache' ? 68 : ['m1', 't90m', 'bmpt'].includes(type) ? 64 : 58;
@@ -420,17 +457,19 @@
   function drawHeadquarters(ctx, hq, options = {}) {
     const level = clamp(Math.round(finite(hq.level, 1)), 1, 5);
     const image = assets[`hq-${level}`];
-    if (!ready(image)) return false;
+    const view=activeViews.get(ctx);
+    if (!view&&!ready(image)) return false;
     const side = sideOf(hq, options);
     const color = colorOf(hq, options);
     const width = [0, 125, 135, 145, 155, 168][level];
-    const height = width * image.naturalHeight / image.naturalWidth;
+    const height = ready(image)?width*image.naturalHeight/image.naturalWidth:width*.61;
     const x = finite(options.x, finite(hq.x, 0));
     const ground = finite(options.ground, 470);
     const bottom = finite(options.bottom, ground + 3);
     const max = Math.max(1, finite(hq.maxHp, finite(hq.max, finite(hq.hp, 1))));
     const ratio = clamp(finite(hq.hp, max) / max, 0, 1);
 
+    if(!view?.headquarters(hq,{x,y:bottom,width,height,side,color,level})){
     ctx.save();
     ctx.fillStyle = '#10130f77';
     ctx.beginPath();
@@ -442,6 +481,7 @@
     ctx.shadowBlur = 8;
     ctx.drawImage(image, -width / 2, -height, width, height);
     ctx.restore();
+    }
 
     const barY = Math.max(finite(options.topLimit, 72), bottom - height - 19);
     drawHealthBar(ctx, x, barY, 98, ratio, color, false);
@@ -486,8 +526,12 @@
     const color = trenchColor(trench, options);
     const selected = Boolean(options.selected);
 
+    const mgActive = options.embeddedTurrets !== false && finite(trench.mgHp, level >= 2 ? 1 : 0) > 0;
+    const atActive = options.embeddedTurrets !== false && finite(trench.atHp, level >= 3 ? 1 : 0) > 0;
+    const model=activeViews.get(ctx)?.trench(trench,{x,y:ground+31,level,side,color,mgActive,atActive});
     ctx.save();
     ctx.translate(x, ground + 2);
+    if(!model){
     ctx.fillStyle = '#15171466';
     ctx.beginPath();
     ctx.ellipse(0, 42, 63, 12, 0, 0, Math.PI * 2);
@@ -536,6 +580,7 @@
       ctx.fillStyle = 'rgba(10, 10, 8, .28)';
       ctx.fillRect(-41, 11, 82, 19);
     }
+    }
 
     ctx.strokeStyle = '#252921';
     ctx.lineWidth = 3;
@@ -551,9 +596,7 @@
     ctx.closePath();
     ctx.fill();
 
-    const mgActive = options.embeddedTurrets !== false && finite(trench.mgHp, level >= 2 ? 1 : 0) > 0;
-    const atActive = options.embeddedTurrets !== false && finite(trench.atHp, level >= 3 ? 1 : 0) > 0;
-    if (mgActive) {
+    if (mgActive&&!model) {
       const image = assets['emplacement-trenchMg'];
       if (ready(image)) {
         const width = 76;
@@ -565,7 +608,7 @@
         ctx.restore();
       }
     }
-    if (atActive) {
+    if (atActive&&!model) {
       const image = assets['emplacement-trenchAt'];
       if (ready(image)) {
         const width = 88;
@@ -614,6 +657,7 @@
   }
 
   function drawTrenchForeground(ctx, trench, options = {}) {
+    if(activeViews.has(ctx))return;
     if (!ready(trenchPhoto)) return;
     const x = finite(options.x, finite(trench.x, 0));
     const ground = finite(options.ground, 470);
@@ -632,6 +676,11 @@
     const y = finite(shot.y1, 0) + (finite(shot.y2, 0) - finite(shot.y1, 0)) * progress;
     const declared = shot.projectile;
     const projectile = declared === 'rocket' || declared === 'missile' ? 'missile' : declared === 'tankShell' ? 'shell' : declared || (/rocket|stinger|missile|engineer/i.test(shot.type || '') ? 'missile' : /m1|t90|hstv|tank|artillery|trenchAt/i.test(shot.type || '') ? 'shell' : shot.type === 'sniper' ? 'sniper' : 'bullet');
+    const view=activeViews.get(ctx);
+    const body=view&&(projectile==='missile'||projectile==='shell');
+    const angle=body||projectile==='missile'
+      ?Math.atan2(finite(shot.y2,0)-finite(shot.y1,0),finite(shot.x2,0)-finite(shot.x1,0)):0;
+    if(body)view.shot(shot,{x,y,angle,kind:projectile});
     const side = sideOf(shot, { side: shot.side, team: shot.team });
     const color = projectile === 'missile' ? '#f7b654' : projectile === 'shell' ? '#fff0b5' : projectile === 'sniper' ? '#fff9d8' : side === 1 ? '#ff9b72' : '#8cc7ff';
     ctx.save();
@@ -644,19 +693,20 @@
     ctx.lineTo(x, y);
     ctx.stroke();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, y, projectile === 'missile' ? 5 : projectile === 'shell' ? 3.5 : projectile === 'sniper' ? 2.7 : 2, 0, Math.PI * 2);
-    ctx.fill();
+    if(!body){
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, projectile === 'missile' ? 5 : projectile === 'shell' ? 3.5 : projectile === 'sniper' ? 2.7 : 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
     if (projectile === 'missile') {
-      const angle = Math.atan2(finite(shot.y2, 0) - finite(shot.y1, 0), finite(shot.x2, 0) - finite(shot.x1, 0));
       for (let puff = 1; puff <= 4; puff++) {
         ctx.fillStyle = `rgba(218,221,207,${0.2 / puff})`;
         ctx.beginPath();
         ctx.arc(x - Math.cos(angle) * puff * 9, y - Math.sin(angle) * puff * 9, 3 + puff * 1.7, 0, Math.PI * 2);
         ctx.fill();
       }
-    } else if (projectile === 'shell') {
+    } else if (projectile === 'shell'&&!body) {
       ctx.fillStyle = '#fff9cf';
       ctx.beginPath();
       ctx.arc(x, y, 3, 0, Math.PI * 2);
@@ -736,6 +786,11 @@
   }
 
   function drawBackground(ctx, options = {}) {
+    const view=activeViews.get(ctx);
+    if(view){
+      view.background(ctx,options);
+      return;
+    }
     const width = finite(options.width, 1280);
     const height = finite(options.height, 720);
     const top = finite(options.top, 64);
@@ -827,5 +882,6 @@
     drawEffect,
     drawDust,
     drawBackground,
+    with3D,
   });
 })(window);

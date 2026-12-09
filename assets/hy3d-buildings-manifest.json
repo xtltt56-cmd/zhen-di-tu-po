@@ -1,0 +1,83 @@
+[
+  {
+    "name": "expedition-b07",
+    "label": "混元民居",
+    "source": "local source: HY-B07-runtime.glb",
+    "bytes": 4547072,
+    "sha256": "c4553f8878b9599896b4f948c1261db14a67966cd612145664e8d9dfda34b9df",
+    "native": [
+      5,
+      4.911,
+      3.735
+    ],
+    "tris": 61607,
+    "size": [
+      5,
+      4.903,
+      3.735
+    ],
+    "min": [
+      -2.5,
+      0.008,
+      -1.867
+    ],
+    "materials": [
+      "Material_0"
+    ],
+    "textureBytes": 1213408
+  },
+  {
+    "name": "expedition-factory",
+    "label": "混元工厂车间",
+    "source": "local source: HY-B-factory-runtime.glb",
+    "bytes": 975972,
+    "sha256": "5f434e1d753c4be37707868215a744dfc493f4f5471a345f93baa8d5713a00e6",
+    "native": [
+      5.51,
+      2.523,
+      3.581
+    ],
+    "tris": 17648,
+    "size": [
+      5.501,
+      2.523,
+      3.58
+    ],
+    "min": [
+      -2.746,
+      0,
+      -1.791
+    ],
+    "materials": [
+      "Material_0"
+    ],
+    "textureBytes": 344377
+  },
+  {
+    "name": "expedition-citytower",
+    "label": "混元城市塔楼",
+    "source": "local source: HY-TOWER-runtime.glb",
+    "bytes": 1577004,
+    "sha256": "3ad50c5dba98e029343b91ee1811aed88d63948f60aebc6204f9aa773a56375c",
+    "native": [
+      7.083,
+      15,
+      7.083
+    ],
+    "tris": 24551,
+    "size": [
+      7.052,
+      17,
+      7.081
+    ],
+    "min": [
+      -3.542,
+      0,
+      -3.54
+    ],
+    "materials": [
+      "Material_0"
+    ],
+    "textureBytes": 455835
+  }
+]

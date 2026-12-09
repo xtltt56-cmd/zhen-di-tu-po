@@ -3,7 +3,12 @@
 
   // The home screen delegates to the existing buttons; it never creates a second
   // game loop, writes progress, or duplicates mode initialization.
+  // The packager changes this marker only in the staged Phase 1 build.
+  const enableExpeditionPreview = true; // release-channel-marker
   const modes = [
+    { id: 'expedition', name: '自由远征', icon: 'expedition', action: '开始远征', primary: true,
+      description: '从自己的基地出发，沿路标走到村镇和河岸栈桥，带回物资入库；核心区之外还有六处地区与六类地貌。',
+      details: '主玩法 · 独立远征存档 · 外围六地区 / 六地貌', controls: 'WASD 移动 · 空格跳跃 · F 交互/砍树 · T 地图 · Esc 暂停' },
     { id: 'campaign', name: '战役行动', icon: 'tank', target: 'start', action: '开始行动',
       description: '亲自进入战场，驾驶载具完成九关突围任务。',
       details: '9 个关卡 / 单人作战 / 自动存档', controls: 'WASD 移动 · 鼠标射击 · F 互动' },
@@ -19,8 +24,9 @@
     { id: 'training', name: '训练场', icon: 'target', target: 'training', action: '进入训练场',
       description: '熟悉武器与各种载具，在不会还击的标靶间自由练习。',
       details: '自由训练 / 载具试驾 / 固定标靶', controls: 'F 上下车 · O 重置标靶 · P 补给' },
-  ];
+  ].filter(mode => enableExpeditionPreview || mode.id !== 'expedition');
   const icons = {
+    expedition: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2ZM12 1v2m0 18v2M1 12h2m18 0h2"/>',
     tank: '<path d="M3 14h16l2 3-2 3H5l-3-3zM8 14V9h7l3 5M14 9V7h9"/><circle cx="6" cy="17" r="1"/><circle cx="11" cy="17" r="1"/><circle cx="16" cy="17" r="1"/>',
     squad: '<circle cx="12" cy="6" r="3"/><circle cx="4" cy="10" r="2"/><circle cx="20" cy="10" r="2"/><path d="M7 21v-7a5 5 0 0 1 10 0v7M1 21v-5a3 3 0 0 1 4-3M23 21v-5a3 3 0 0 0-4-3M10 16v5m4-5v5"/>',
     duel: '<circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><path d="M2 21v-5a5 5 0 0 1 10 0v5M12 21v-5a5 5 0 0 1 10 0v5"/>',
@@ -58,15 +64,23 @@
       <div class="home-atmosphere" aria-hidden="true"></div>
       <header class="home-brand"><h1>阵地突围</h1><p>联合兵种作战</p></header>
       <nav class="home-modes" aria-label="选择游戏模式">
-        ${modes.map(mode => `<button type="button" class="home-mode" data-mode="${mode.id}" aria-pressed="false">${icon(mode.icon)}<span>${mode.name}</span></button>`).join('')}
+        ${modes.map(mode => `<button type="button" class="home-mode" data-mode="${mode.id}" aria-pressed="false">${icon(mode.icon)}<span>${mode.name}</span>${mode.primary ? '<small class="home-mode-tag">主玩法</small>' : ''}</button>`).join('')}
       </nav>
       <div class="home-tools" aria-label="游戏工具"></div>
       <main class="home-brief" aria-labelledby="home-title">
         <h2 id="home-title"></h2><p class="home-description"></p>
         <p class="home-details"></p><p class="home-progress"></p>
-        <div class="home-actions"><button type="button" id="home-launch" class="home-action primary"></button><button type="button" id="home-levels" class="home-action">选择关卡</button></div>
+        <div class="home-actions"><button type="button" id="home-launch" class="home-action primary"></button><button type="button" id="home-levels" class="home-action">选择关卡</button><button type="button" id="home-preview" class="home-action" hidden>试玩 3D 样板</button></div>
       </main>
       <footer class="home-footer"><span class="home-save">本机自动存档</span><span class="home-controls"></span></footer>`;
+    let expedition = null;
+    if (enableExpeditionPreview) {
+      expedition = document.createElement('dialog');
+      expedition.className = 'home-expedition-dialog';
+      expedition.setAttribute('aria-labelledby', 'expedition-heading');
+      expedition.innerHTML = '<p class="expedition-kicker">主玩法</p><h2 id="expedition-heading">自由远征</h2><p>从基地出发，沿路标走到村镇和河岸栈桥，拾取物资后返回基地入库；核心区之外还有六处地区与六类地貌可以继续探索。</p><ol><li><strong>基地整备</strong><span>从自己的基地轻装出发。</span></li><li><strong>探索搜集</strong><span>沿路标到村镇、河岸栈桥拾取物资，再深入外围六地区。</span></li><li><strong>撤离带回</strong><span>把物资带回基地，在回收终端入库。</span></li></ol><div class="expedition-launch-row"><button type="button" class="home-action primary" id="expedition-start">开始远征</button><form method="dialog"><button autofocus class="home-action">返回主菜单</button></form></div>';
+      home.appendChild(expedition);
+    }
     menu.appendChild(home);
     for (const id of ['audio-toggle', 'settings', 'help']) home.querySelector('.home-tools').appendChild(document.getElementById(id));
     document.getElementById('settings').textContent = '设置';
@@ -76,6 +90,7 @@
     try { selected = modes.find(mode => mode.id === sessionStorage.getItem('breakout-home-mode')) || selected; } catch { /* Storage can be disabled in offline browsers. */ }
     const launch = home.querySelector('#home-launch');
     const levels = home.querySelector('#home-levels');
+    const preview = home.querySelector('#home-preview');
 
     function campaignProgress() {
       const save = state.campaign();
@@ -103,10 +118,12 @@
       progressNode.textContent = progress;
       progressNode.hidden = !progress;
       levels.hidden = selected.id !== 'campaign';
+      preview.hidden = !state.preview?.[selected.id];
+      preview.textContent = selected.id==='training'?'试玩 3D 训练场':'试玩 3D 样板';
       for (const button of home.querySelectorAll('.home-mode')) button.setAttribute('aria-pressed', String(button.dataset.mode === selected.id));
       const status = global.GameSaveSystem?.status();
-      home.querySelector('.home-save').textContent = status?.lastRecovery || '本机自动存档';
-      home.querySelector('.home-save').title = '战役通关后保存解锁进度；存档属于当前浏览器，不包含战斗中途状态。';
+      home.querySelector('.home-save').textContent = selected.id === 'expedition' ? '独立远征存档' : status?.lastRecovery || '本机自动存档';
+      home.querySelector('.home-save').title = selected.id === 'expedition' ? '远征使用独立存档键，不影响一期模式。' : '战役通关后保存解锁进度；存档属于当前浏览器，不包含战斗中途状态。';
     }
     home.querySelector('.home-modes').addEventListener('click', event => {
       const button = event.target.closest('[data-mode]');
@@ -126,10 +143,18 @@
       buttons[next].click();
     });
     launch.addEventListener('click', () => {
+      if (expedition && selected.id === 'expedition') { if (!expedition.open) expedition.showModal(); return; }
       const target = selected.id === 'campaign' && campaignProgress().hasProgress ? 'continue-campaign' : selected.target;
       document.getElementById(target).click();
     });
+    // 远征从对话框直接进入共享战役 3D 运行层，不再跳到独立原型页面。
+    expedition?.querySelector('#expedition-start')?.addEventListener('click', () => {
+      expedition.close();
+      state.expedition?.();
+    });
+    expedition?.addEventListener('close', () => launch.focus());
     levels.addEventListener('click', () => document.getElementById('level-select').click());
+    preview.addEventListener('click', () => state.preview?.[selected.id]?.());
     new MutationObserver(() => {
       if (!menu.classList.contains('hidden')) render();
     }).observe(menu, { attributes: true, attributeFilter: ['class'] });

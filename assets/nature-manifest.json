@@ -1,0 +1,3435 @@
+{
+ "nature-tree-oak": {
+  "group": "broadleaf",
+  "source": "kenney-nature-kit/tree_oak.glb",
+  "bytes": 14664,
+  "bounds": {
+   "min": [
+    -0.320277065,
+    1.60296534e-31,
+    -0.369824
+   ],
+   "max": [
+    0.320276946,
+    1.22623992,
+    0.369824
+   ],
+   "size": [
+    0.641,
+    1.226,
+    0.74
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   },
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   }
+  ]
+ },
+ "nature-tree-default": {
+  "group": "broadleaf",
+  "source": "kenney-nature-kit/tree_default.glb",
+  "bytes": 9452,
+  "bounds": {
+   "min": [
+    -0.377500027,
+    0,
+    -0.3269245
+   ],
+   "max": [
+    0.377500027,
+    1.70788741,
+    0.3269245
+   ],
+   "size": [
+    0.755,
+    1.708,
+    0.654
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   }
+  ]
+ },
+ "nature-tree-detailed": {
+  "group": "broadleaf",
+  "source": "kenney-nature-kit/tree_detailed.glb",
+  "bytes": 31436,
+  "bounds": {
+   "min": [
+    -0.4324826,
+    0,
+    -0.372135967
+   ],
+   "max": [
+    0.41463244,
+    1.332417,
+    0.389466524
+   ],
+   "size": [
+    0.847,
+    1.332,
+    0.762
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   },
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "_defaultMat",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "raw": [
+     1,
+     1,
+     1
+    ]
+   }
+  ]
+ },
+ "nature-tree-tall": {
+  "group": "broadleaf",
+  "source": "kenney-nature-kit/tree_tall.glb",
+  "bytes": 7024,
+  "bounds": {
+   "min": [
+    -0.199791625,
+    0,
+    -0.230699509
+   ],
+   "max": [
+    0.199791625,
+    1.68771887,
+    0.230699509
+   ],
+   "size": [
+    0.4,
+    1.688,
+    0.461
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   },
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   }
+  ]
+ },
+ "nature-tree-simple": {
+  "group": "broadleaf",
+  "source": "kenney-nature-kit/tree_simple.glb",
+  "bytes": 6524,
+  "bounds": {
+   "min": [
+    -0.177318677,
+    0,
+    -0.204749972
+   ],
+   "max": [
+    0.177318677,
+    1.51943684,
+    0.204749972
+   ],
+   "size": [
+    0.355,
+    1.519,
+    0.409
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   },
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   }
+  ]
+ },
+ "nature-tree-small": {
+  "group": "broadleaf",
+  "source": "kenney-nature-kit/tree_small.glb",
+  "bytes": 6520,
+  "bounds": {
+   "min": [
+    -0.177318677,
+    0,
+    -0.204749972
+   ],
+   "max": [
+    0.177318677,
+    1.11003745,
+    0.204749972
+   ],
+   "size": [
+    0.355,
+    1.11,
+    0.409
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   }
+  ]
+ },
+ "nature-tree-fat": {
+  "group": "broadleaf",
+  "source": "kenney-nature-kit/tree_fat.glb",
+  "bytes": 5596,
+  "bounds": {
+   "min": [
+    -0.377500027,
+    0,
+    -0.3269245
+   ],
+   "max": [
+    0.377500027,
+    1.15038741,
+    0.3269245
+   ],
+   "size": [
+    0.755,
+    1.15,
+    0.654
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   },
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   }
+  ]
+ },
+ "nature-tree-plateau": {
+  "group": "broadleaf",
+  "source": "kenney-nature-kit/tree_plateau.glb",
+  "bytes": 16324,
+  "bounds": {
+   "min": [
+    -0.3281594,
+    0,
+    -0.325475
+   ],
+   "max": [
+    0.2835801,
+    1.24933994,
+    0.329425
+   ],
+   "size": [
+    0.612,
+    1.249,
+    0.655
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   },
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   }
+  ]
+ },
+ "nature-tree-pinedefaulta": {
+  "group": "conifer",
+  "source": "kenney-nature-kit/tree_pineDefaultA.glb",
+  "bytes": 17244,
+  "bounds": {
+   "min": [
+    -0.26598,
+    0,
+    -0.26598
+   ],
+   "max": [
+    0.26598,
+    1.54583561,
+    0.26598
+   ],
+   "size": [
+    0.532,
+    1.546,
+    0.532
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsDark",
+    "color": [
+     0.034,
+     0.076,
+     0.034
+    ],
+    "raw": [
+     0.169,
+     0.651,
+     0.667
+    ]
+   },
+   {
+    "name": "woodBarkDark",
+    "color": [
+     0.065,
+     0.042,
+     0.03
+    ],
+    "raw": [
+     0.8,
+     0.463,
+     0.369
+    ]
+   }
+  ]
+ },
+ "nature-tree-pinedefaultb": {
+  "group": "conifer",
+  "source": "kenney-nature-kit/tree_pineDefaultB.glb",
+  "bytes": 18204,
+  "bounds": {
+   "min": [
+    -0.26598,
+    0,
+    -0.26598
+   ],
+   "max": [
+    0.26598,
+    1.54574144,
+    0.26598
+   ],
+   "size": [
+    0.532,
+    1.546,
+    0.532
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBarkDark",
+    "color": [
+     0.065,
+     0.042,
+     0.03
+    ],
+    "raw": [
+     0.8,
+     0.463,
+     0.369
+    ]
+   },
+   {
+    "name": "leafsDark",
+    "color": [
+     0.034,
+     0.076,
+     0.034
+    ],
+    "raw": [
+     0.169,
+     0.651,
+     0.667
+    ]
+   }
+  ]
+ },
+ "nature-tree-pinerounda": {
+  "group": "conifer",
+  "source": "kenney-nature-kit/tree_pineRoundA.glb",
+  "bytes": 14516,
+  "bounds": {
+   "min": [
+    -0.3085094,
+    -6.382362e-17,
+    -0.356236
+   ],
+   "max": [
+    0.3085094,
+    1.3664372,
+    0.356236
+   ],
+   "size": [
+    0.617,
+    1.366,
+    0.712
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBarkDark",
+    "color": [
+     0.065,
+     0.042,
+     0.03
+    ],
+    "raw": [
+     0.8,
+     0.463,
+     0.369
+    ]
+   },
+   {
+    "name": "leafsDark",
+    "color": [
+     0.034,
+     0.076,
+     0.034
+    ],
+    "raw": [
+     0.169,
+     0.651,
+     0.667
+    ]
+   }
+  ]
+ },
+ "nature-tree-pineroundb": {
+  "group": "conifer",
+  "source": "kenney-nature-kit/tree_pineRoundB.glb",
+  "bytes": 18496,
+  "bounds": {
+   "min": [
+    -0.276502728,
+    0,
+    -0.3055847
+   ],
+   "max": [
+    0.25570792,
+    1.19591653,
+    0.30761683
+   ],
+   "size": [
+    0.532,
+    1.196,
+    0.613
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBarkDark",
+    "color": [
+     0.065,
+     0.042,
+     0.03
+    ],
+    "raw": [
+     0.8,
+     0.463,
+     0.369
+    ]
+   },
+   {
+    "name": "leafsDark",
+    "color": [
+     0.034,
+     0.076,
+     0.034
+    ],
+    "raw": [
+     0.169,
+     0.651,
+     0.667
+    ]
+   },
+   {
+    "name": "_defaultMat",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "raw": [
+     1,
+     1,
+     1
+    ]
+   }
+  ]
+ },
+ "nature-tree-pineroundc": {
+  "group": "conifer",
+  "source": "kenney-nature-kit/tree_pineRoundC.glb",
+  "bytes": 15360,
+  "bounds": {
+   "min": [
+    -0.240192145,
+    0,
+    -0.27735
+   ],
+   "max": [
+    0.240192145,
+    1.252853,
+    0.27735
+   ],
+   "size": [
+    0.48,
+    1.253,
+    0.555
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsDark",
+    "color": [
+     0.034,
+     0.076,
+     0.034
+    ],
+    "raw": [
+     0.169,
+     0.651,
+     0.667
+    ]
+   },
+   {
+    "name": "woodBarkDark",
+    "color": [
+     0.065,
+     0.042,
+     0.03
+    ],
+    "raw": [
+     0.8,
+     0.463,
+     0.369
+    ]
+   }
+  ]
+ },
+ "nature-tree-pinesmalla": {
+  "group": "conifer",
+  "source": "kenney-nature-kit/tree_pineSmallA.glb",
+  "bytes": 12848,
+  "bounds": {
+   "min": [
+    -0.25,
+    0,
+    -0.25
+   ],
+   "max": [
+    0.25,
+    0.9672,
+    0.25
+   ],
+   "size": [
+    0.5,
+    0.967,
+    0.5
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsDark",
+    "color": [
+     0.034,
+     0.076,
+     0.034
+    ],
+    "raw": [
+     0.169,
+     0.651,
+     0.667
+    ]
+   },
+   {
+    "name": "woodBarkDark",
+    "color": [
+     0.065,
+     0.042,
+     0.03
+    ],
+    "raw": [
+     0.8,
+     0.463,
+     0.369
+    ]
+   }
+  ]
+ },
+ "nature-tree-pinesmallb": {
+  "group": "conifer",
+  "source": "kenney-nature-kit/tree_pineSmallB.glb",
+  "bytes": 7844,
+  "bounds": {
+   "min": [
+    -0.182396635,
+    0,
+    -0.199261785
+   ],
+   "max": [
+    0.203876272,
+    1.00862229,
+    0.192688227
+   ],
+   "size": [
+    0.386,
+    1.009,
+    0.392
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsDark",
+    "color": [
+     0.034,
+     0.076,
+     0.034
+    ],
+    "raw": [
+     0.169,
+     0.651,
+     0.667
+    ]
+   },
+   {
+    "name": "woodBarkDark",
+    "color": [
+     0.065,
+     0.042,
+     0.03
+    ],
+    "raw": [
+     0.8,
+     0.463,
+     0.369
+    ]
+   }
+  ]
+ },
+ "nature-tree-pinetalla": {
+  "group": "conifer",
+  "source": "kenney-nature-kit/tree_pineTallA.glb",
+  "bytes": 7228,
+  "bounds": {
+   "min": [
+    -0.17917943,
+    0,
+    -0.1939135
+   ],
+   "max": [
+    0.207093492,
+    1.529606,
+    0.1980365
+   ],
+   "size": [
+    0.386,
+    1.53,
+    0.392
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBarkDark",
+    "color": [
+     0.065,
+     0.042,
+     0.03
+    ],
+    "raw": [
+     0.8,
+     0.463,
+     0.369
+    ]
+   },
+   {
+    "name": "leafsDark",
+    "color": [
+     0.034,
+     0.076,
+     0.034
+    ],
+    "raw": [
+     0.169,
+     0.651,
+     0.667
+    ]
+   }
+  ]
+ },
+ "nature-tree-palm": {
+  "group": "palm",
+  "source": "kenney-nature-kit/tree_palm.glb",
+  "bytes": 13640,
+  "bounds": {
+   "min": [
+    -0.467744857,
+    0,
+    -0.50638175
+   ],
+   "max": [
+    0.467744857,
+    1.51459062,
+    0.50638175
+   ],
+   "size": [
+    0.935,
+    1.515,
+    1.013
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   }
+  ]
+ },
+ "nature-tree-palmbend": {
+  "group": "palm",
+  "source": "kenney-nature-kit/tree_palmBend.glb",
+  "bytes": 14844,
+  "bounds": {
+   "min": [
+    -0.467744857,
+    0,
+    -0.50638175
+   ],
+   "max": [
+    0.467744857,
+    1.37991071,
+    0.50638175
+   ],
+   "size": [
+    0.935,
+    1.38,
+    1.013
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   },
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   }
+  ]
+ },
+ "nature-tree-palmshort": {
+  "group": "palm",
+  "source": "kenney-nature-kit/tree_palmShort.glb",
+  "bytes": 15620,
+  "bounds": {
+   "min": [
+    -0.5171644,
+    0,
+    -0.514597654
+   ],
+   "max": [
+    0.517164767,
+    1.05623186,
+    0.5197315
+   ],
+   "size": [
+    1.034,
+    1.056,
+    1.034
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   },
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   }
+  ]
+ },
+ "nature-tree-palmtall": {
+  "group": "palm",
+  "source": "kenney-nature-kit/tree_palmTall.glb",
+  "bytes": 15616,
+  "bounds": {
+   "min": [
+    -0.5171644,
+    0,
+    -0.514597654
+   ],
+   "max": [
+    0.517164767,
+    1.355659,
+    0.5197315
+   ],
+   "size": [
+    1.034,
+    1.356,
+    1.034
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   },
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   }
+  ]
+ },
+ "nature-tree-simple-dark": {
+  "group": "dead",
+  "source": "kenney-nature-kit/tree_simple_dark.glb",
+  "bytes": 6532,
+  "bounds": {
+   "min": [
+    -0.177318677,
+    0,
+    -0.204749972
+   ],
+   "max": [
+    0.177318677,
+    1.51943684,
+    0.204749972
+   ],
+   "size": [
+    0.355,
+    1.519,
+    0.409
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsDark",
+    "color": [
+     0.034,
+     0.076,
+     0.034
+    ],
+    "raw": [
+     0.169,
+     0.651,
+     0.667
+    ]
+   },
+   {
+    "name": "woodBarkDark",
+    "color": [
+     0.065,
+     0.042,
+     0.03
+    ],
+    "raw": [
+     0.8,
+     0.463,
+     0.369
+    ]
+   }
+  ]
+ },
+ "nature-tree-blocks-dark": {
+  "group": "dead",
+  "source": "kenney-nature-kit/tree_blocks_dark.glb",
+  "bytes": 10160,
+  "bounds": {
+   "min": [
+    -0.3,
+    0,
+    -0.3
+   ],
+   "max": [
+    0.3,
+    1.18500006,
+    0.3
+   ],
+   "size": [
+    0.6,
+    1.185,
+    0.6
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBarkDark",
+    "color": [
+     0.065,
+     0.042,
+     0.03
+    ],
+    "raw": [
+     0.8,
+     0.463,
+     0.369
+    ]
+   },
+   {
+    "name": "leafsDark",
+    "color": [
+     0.034,
+     0.076,
+     0.034
+    ],
+    "raw": [
+     0.169,
+     0.651,
+     0.667
+    ]
+   }
+  ]
+ },
+ "nature-tree-cone-dark": {
+  "group": "dead",
+  "source": "kenney-nature-kit/tree_cone_dark.glb",
+  "bytes": 19968,
+  "bounds": {
+   "min": [
+    -0.264831841,
+    0,
+    -0.264831841
+   ],
+   "max": [
+    0.264831841,
+    1.43033278,
+    0.264831841
+   ],
+   "size": [
+    0.53,
+    1.43,
+    0.53
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBarkDark",
+    "color": [
+     0.065,
+     0.042,
+     0.03
+    ],
+    "raw": [
+     0.8,
+     0.463,
+     0.369
+    ]
+   },
+   {
+    "name": "leafsDark",
+    "color": [
+     0.034,
+     0.076,
+     0.034
+    ],
+    "raw": [
+     0.169,
+     0.651,
+     0.667
+    ]
+   }
+  ]
+ },
+ "nature-tree-default-dark": {
+  "group": "dead",
+  "source": "kenney-nature-kit/tree_default_dark.glb",
+  "bytes": 9460,
+  "bounds": {
+   "min": [
+    -0.377500027,
+    0,
+    -0.3269245
+   ],
+   "max": [
+    0.377500027,
+    1.70788741,
+    0.3269245
+   ],
+   "size": [
+    0.755,
+    1.708,
+    0.654
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBarkDark",
+    "color": [
+     0.065,
+     0.042,
+     0.03
+    ],
+    "raw": [
+     0.8,
+     0.463,
+     0.369
+    ]
+   },
+   {
+    "name": "leafsDark",
+    "color": [
+     0.034,
+     0.076,
+     0.034
+    ],
+    "raw": [
+     0.169,
+     0.651,
+     0.667
+    ]
+   }
+  ]
+ },
+ "nature-tree-thin-dark": {
+  "group": "dead",
+  "source": "kenney-nature-kit/tree_thin_dark.glb",
+  "bytes": 32512,
+  "bounds": {
+   "min": [
+    -0.257449716,
+    0,
+    -0.251473874
+   ],
+   "max": [
+    0.422986776,
+    1.49029791,
+    0.365048647
+   ],
+   "size": [
+    0.68,
+    1.49,
+    0.617
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsDark",
+    "color": [
+     0.034,
+     0.076,
+     0.034
+    ],
+    "raw": [
+     0.169,
+     0.651,
+     0.667
+    ]
+   },
+   {
+    "name": "woodBarkDark",
+    "color": [
+     0.065,
+     0.042,
+     0.03
+    ],
+    "raw": [
+     0.8,
+     0.463,
+     0.369
+    ]
+   }
+  ]
+ },
+ "nature-rock-largea": {
+  "group": "rock",
+  "source": "kenney-nature-kit/rock_largeA.glb",
+  "bytes": 7568,
+  "bounds": {
+   "min": [
+    -0.392453343,
+    -2.932765e-16,
+    -0.5077307
+   ],
+   "max": [
+    0.392453343,
+    0.259775966,
+    0.5077307
+   ],
+   "size": [
+    0.785,
+    0.26,
+    1.015
+   ]
+  },
+  "materials": [
+   {
+    "name": "dirt",
+    "color": [
+     0.202,
+     0.175,
+     0.138
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "grass",
+    "color": [
+     0.175,
+     0.188,
+     0.107
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   }
+  ]
+ },
+ "nature-rock-largeb": {
+  "group": "rock",
+  "source": "kenney-nature-kit/rock_largeB.glb",
+  "bytes": 8580,
+  "bounds": {
+   "min": [
+    -0.383357555,
+    -5.86553e-16,
+    -0.5077307
+   ],
+   "max": [
+    0.383357555,
+    0.430254,
+    0.5077307
+   ],
+   "size": [
+    0.767,
+    0.43,
+    1.015
+   ]
+  },
+  "materials": [
+   {
+    "name": "dirt",
+    "color": [
+     0.202,
+     0.175,
+     0.138
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "_defaultMat",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "raw": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "grass",
+    "color": [
+     0.175,
+     0.188,
+     0.107
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   }
+  ]
+ },
+ "nature-rock-largec": {
+  "group": "rock",
+  "source": "kenney-nature-kit/rock_largeC.glb",
+  "bytes": 7024,
+  "bounds": {
+   "min": [
+    -0.5322049,
+    -2.70716786e-16,
+    -0.507831037
+   ],
+   "max": [
+    0.5322049,
+    0.321112,
+    0.507831037
+   ],
+   "size": [
+    1.064,
+    0.321,
+    1.016
+   ]
+  },
+  "materials": [
+   {
+    "name": "dirt",
+    "color": [
+     0.202,
+     0.175,
+     0.138
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "grass",
+    "color": [
+     0.175,
+     0.188,
+     0.107
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   }
+  ]
+ },
+ "nature-rock-larged": {
+  "group": "rock",
+  "source": "kenney-nature-kit/rock_largeD.glb",
+  "bytes": 8012,
+  "bounds": {
+   "min": [
+    -0.5343884,
+    -8.572698e-16,
+    -0.515141547
+   ],
+   "max": [
+    0.5343884,
+    0.568259954,
+    0.515141547
+   ],
+   "size": [
+    1.069,
+    0.568,
+    1.03
+   ]
+  },
+  "materials": [
+   {
+    "name": "dirt",
+    "color": [
+     0.202,
+     0.175,
+     0.138
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "grass",
+    "color": [
+     0.175,
+     0.188,
+     0.107
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   },
+   {
+    "name": "_defaultMat",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "raw": [
+     1,
+     1,
+     1
+    ]
+   }
+  ]
+ },
+ "nature-rock-largee": {
+  "group": "rock",
+  "source": "kenney-nature-kit/rock_largeE.glb",
+  "bytes": 6480,
+  "bounds": {
+   "min": [
+    -0.5477294,
+    -2.70716786e-16,
+    -0.459935546
+   ],
+   "max": [
+    0.5477294,
+    0.292247981,
+    0.459935546
+   ],
+   "size": [
+    1.095,
+    0.292,
+    0.92
+   ]
+  },
+  "materials": [
+   {
+    "name": "dirt",
+    "color": [
+     0.202,
+     0.175,
+     0.138
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "grass",
+    "color": [
+     0.175,
+     0.188,
+     0.107
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   }
+  ]
+ },
+ "nature-rock-largef": {
+  "group": "rock",
+  "source": "kenney-nature-kit/rock_largeF.glb",
+  "bytes": 7540,
+  "bounds": {
+   "min": [
+    -0.5477294,
+    -5.86553e-16,
+    -0.449491173
+   ],
+   "max": [
+    0.5477294,
+    0.478962,
+    0.449491173
+   ],
+   "size": [
+    1.095,
+    0.479,
+    0.899
+   ]
+  },
+  "materials": [
+   {
+    "name": "dirt",
+    "color": [
+     0.202,
+     0.175,
+     0.138
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "grass",
+    "color": [
+     0.175,
+     0.188,
+     0.107
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   },
+   {
+    "name": "_defaultMat",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "raw": [
+     1,
+     1,
+     1
+    ]
+   }
+  ]
+ },
+ "nature-rock-talla": {
+  "group": "rock",
+  "source": "kenney-nature-kit/rock_tallA.glb",
+  "bytes": 12092,
+  "bounds": {
+   "min": [
+    -0.491534442,
+    0,
+    -0.3416054
+   ],
+   "max": [
+    0.491534442,
+    0.9959259,
+    0.3416054
+   ],
+   "size": [
+    0.983,
+    0.996,
+    0.683
+   ]
+  },
+  "materials": [
+   {
+    "name": "dirt",
+    "color": [
+     0.202,
+     0.175,
+     0.138
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "grass",
+    "color": [
+     0.175,
+     0.188,
+     0.107
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   },
+   {
+    "name": "_defaultMat",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "raw": [
+     1,
+     1,
+     1
+    ]
+   }
+  ]
+ },
+ "nature-rock-tallb": {
+  "group": "rock",
+  "source": "kenney-nature-kit/rock_tallB.glb",
+  "bytes": 14080,
+  "bounds": {
+   "min": [
+    -0.382394224,
+    -5.41433571e-16,
+    -0.3850187
+   ],
+   "max": [
+    0.382394224,
+    0.8837796,
+    0.3850187
+   ],
+   "size": [
+    0.765,
+    0.884,
+    0.77
+   ]
+  },
+  "materials": [
+   {
+    "name": "dirt",
+    "color": [
+     0.202,
+     0.175,
+     0.138
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "grass",
+    "color": [
+     0.175,
+     0.188,
+     0.107
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   },
+   {
+    "name": "_defaultMat",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "raw": [
+     1,
+     1,
+     1
+    ]
+   }
+  ]
+ },
+ "nature-rock-tallc": {
+  "group": "rock",
+  "source": "kenney-nature-kit/rock_tallC.glb",
+  "bytes": 5204,
+  "bounds": {
+   "min": [
+    -0.228097215,
+    0,
+    -0.218253821
+   ],
+   "max": [
+    0.228097215,
+    0.782936037,
+    0.218253821
+   ],
+   "size": [
+    0.456,
+    0.783,
+    0.437
+   ]
+  },
+  "materials": [
+   {
+    "name": "dirt",
+    "color": [
+     0.202,
+     0.175,
+     0.138
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "_defaultMat",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "raw": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "grass",
+    "color": [
+     0.175,
+     0.188,
+     0.107
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   }
+  ]
+ },
+ "nature-rock-smalla": {
+  "group": "rock",
+  "source": "kenney-nature-kit/rock_smallA.glb",
+  "bytes": 3060,
+  "bounds": {
+   "min": [
+    -0.1804,
+    2.25597316e-17,
+    -0.1804
+   ],
+   "max": [
+    0.1804,
+    0.191224009,
+    0.1804
+   ],
+   "size": [
+    0.361,
+    0.191,
+    0.361
+   ]
+  },
+  "materials": [
+   {
+    "name": "grass",
+    "color": [
+     0.175,
+     0.188,
+     0.107
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   },
+   {
+    "name": "dirt",
+    "color": [
+     0.202,
+     0.175,
+     0.138
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   }
+  ]
+ },
+ "nature-rock-smallb": {
+  "group": "rock",
+  "source": "kenney-nature-kit/rock_smallB.glb",
+  "bytes": 3544,
+  "bounds": {
+   "min": [
+    -0.1804,
+    1.12798658e-17,
+    -0.1804
+   ],
+   "max": [
+    0.1804,
+    0.176792011,
+    0.1804
+   ],
+   "size": [
+    0.361,
+    0.177,
+    0.361
+   ]
+  },
+  "materials": [
+   {
+    "name": "grass",
+    "color": [
+     0.175,
+     0.188,
+     0.107
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   },
+   {
+    "name": "dirt",
+    "color": [
+     0.202,
+     0.175,
+     0.138
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   }
+  ]
+ },
+ "nature-rock-smallflata": {
+  "group": "rock",
+  "source": "kenney-nature-kit/rock_smallFlatA.glb",
+  "bytes": 3320,
+  "bounds": {
+   "min": [
+    -0.247894868,
+    0,
+    -0.214788675
+   ],
+   "max": [
+    0.247894868,
+    0.06494399,
+    0.214788675
+   ],
+   "size": [
+    0.496,
+    0.065,
+    0.43
+   ]
+  },
+  "materials": [
+   {
+    "name": "dirt",
+    "color": [
+     0.202,
+     0.175,
+     0.138
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "grass",
+    "color": [
+     0.175,
+     0.188,
+     0.107
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   }
+  ]
+ },
+ "nature-stone-largea": {
+  "group": "stone",
+  "source": "kenney-nature-kit/stone_largeA.glb",
+  "bytes": 7112,
+  "bounds": {
+   "min": [
+    -0.392453343,
+    -2.932765e-16,
+    -0.5077307
+   ],
+   "max": [
+    0.392453343,
+    0.259775966,
+    0.5077307
+   ],
+   "size": [
+    0.785,
+    0.26,
+    1.015
+   ]
+  },
+  "materials": [
+   {
+    "name": "stone",
+    "color": [
+     0.305,
+     0.287,
+     0.254
+    ],
+    "raw": [
+     0.722,
+     0.886,
+     0.91
+    ]
+   }
+  ]
+ },
+ "nature-stone-largeb": {
+  "group": "stone",
+  "source": "kenney-nature-kit/stone_largeB.glb",
+  "bytes": 8124,
+  "bounds": {
+   "min": [
+    -0.383357555,
+    -5.86553e-16,
+    -0.5077307
+   ],
+   "max": [
+    0.383357555,
+    0.430254,
+    0.5077307
+   ],
+   "size": [
+    0.767,
+    0.43,
+    1.015
+   ]
+  },
+  "materials": [
+   {
+    "name": "stone",
+    "color": [
+     0.305,
+     0.287,
+     0.254
+    ],
+    "raw": [
+     0.722,
+     0.886,
+     0.91
+    ]
+   },
+   {
+    "name": "_defaultMat",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "raw": [
+     1,
+     1,
+     1
+    ]
+   }
+  ]
+ },
+ "nature-stone-largec": {
+  "group": "stone",
+  "source": "kenney-nature-kit/stone_largeC.glb",
+  "bytes": 6568,
+  "bounds": {
+   "min": [
+    -0.5322049,
+    -2.70716786e-16,
+    -0.507831037
+   ],
+   "max": [
+    0.5322049,
+    0.321112,
+    0.507831037
+   ],
+   "size": [
+    1.064,
+    0.321,
+    1.016
+   ]
+  },
+  "materials": [
+   {
+    "name": "stone",
+    "color": [
+     0.305,
+     0.287,
+     0.254
+    ],
+    "raw": [
+     0.722,
+     0.886,
+     0.91
+    ]
+   }
+  ]
+ },
+ "nature-stone-talla": {
+  "group": "stone",
+  "source": "kenney-nature-kit/stone_tallA.glb",
+  "bytes": 11636,
+  "bounds": {
+   "min": [
+    -0.491534442,
+    0,
+    -0.3416054
+   ],
+   "max": [
+    0.491534442,
+    0.9959259,
+    0.3416054
+   ],
+   "size": [
+    0.983,
+    0.996,
+    0.683
+   ]
+  },
+  "materials": [
+   {
+    "name": "stone",
+    "color": [
+     0.305,
+     0.287,
+     0.254
+    ],
+    "raw": [
+     0.722,
+     0.886,
+     0.91
+    ]
+   },
+   {
+    "name": "_defaultMat",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "raw": [
+     1,
+     1,
+     1
+    ]
+   }
+  ]
+ },
+ "nature-stone-tallb": {
+  "group": "stone",
+  "source": "kenney-nature-kit/stone_tallB.glb",
+  "bytes": 13588,
+  "bounds": {
+   "min": [
+    -0.382394224,
+    -5.41433571e-16,
+    -0.3850187
+   ],
+   "max": [
+    0.382394224,
+    0.8837796,
+    0.3850187
+   ],
+   "size": [
+    0.765,
+    0.884,
+    0.77
+   ]
+  },
+  "materials": [
+   {
+    "name": "stone",
+    "color": [
+     0.305,
+     0.287,
+     0.254
+    ],
+    "raw": [
+     0.722,
+     0.886,
+     0.91
+    ]
+   },
+   {
+    "name": "_defaultMat",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "raw": [
+     1,
+     1,
+     1
+    ]
+   }
+  ]
+ },
+ "nature-stone-smalla": {
+  "group": "stone",
+  "source": "kenney-nature-kit/stone_smallA.glb",
+  "bytes": 2608,
+  "bounds": {
+   "min": [
+    -0.1804,
+    2.25597316e-17,
+    -0.1804
+   ],
+   "max": [
+    0.1804,
+    0.191224009,
+    0.1804
+   ],
+   "size": [
+    0.361,
+    0.191,
+    0.361
+   ]
+  },
+  "materials": [
+   {
+    "name": "stone",
+    "color": [
+     0.305,
+     0.287,
+     0.254
+    ],
+    "raw": [
+     0.722,
+     0.886,
+     0.91
+    ]
+   }
+  ]
+ },
+ "nature-plant-bush": {
+  "group": "bush",
+  "source": "kenney-nature-kit/plant_bush.glb",
+  "bytes": 4380,
+  "bounds": {
+   "min": [
+    -0.198,
+    0,
+    -0.198
+   ],
+   "max": [
+    0.198,
+    0.244443581,
+    0.198
+   ],
+   "size": [
+    0.396,
+    0.244,
+    0.396
+   ]
+  },
+  "materials": [
+   {
+    "name": "grass",
+    "color": [
+     0.138,
+     0.216,
+     0.054
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   }
+  ]
+ },
+ "nature-plant-bushdetailed": {
+  "group": "bush",
+  "source": "kenney-nature-kit/plant_bushDetailed.glb",
+  "bytes": 10160,
+  "bounds": {
+   "min": [
+    -0.301271856,
+    0,
+    -0.301271856
+   ],
+   "max": [
+    0.301271856,
+    0.360410929,
+    0.301271856
+   ],
+   "size": [
+    0.603,
+    0.36,
+    0.603
+   ]
+  },
+  "materials": [
+   {
+    "name": "grass",
+    "color": [
+     0.138,
+     0.216,
+     0.054
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   }
+  ]
+ },
+ "nature-plant-bushlarge": {
+  "group": "bush",
+  "source": "kenney-nature-kit/plant_bushLarge.glb",
+  "bytes": 6424,
+  "bounds": {
+   "min": [
+    -0.187155,
+    -7.70262e-18,
+    -0.1678439
+   ],
+   "max": [
+    0.187155,
+    0.24293302,
+    0.1678439
+   ],
+   "size": [
+    0.374,
+    0.243,
+    0.336
+   ]
+  },
+  "materials": [
+   {
+    "name": "grass",
+    "color": [
+     0.138,
+     0.216,
+     0.054
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   }
+  ]
+ },
+ "nature-plant-bushsmall": {
+  "group": "bush",
+  "source": "kenney-nature-kit/plant_bushSmall.glb",
+  "bytes": 3196,
+  "bounds": {
+   "min": [
+    -0.191488579,
+    0,
+    -0.168171138
+   ],
+   "max": [
+    0.191488579,
+    0.2072925,
+    0.168171138
+   ],
+   "size": [
+    0.383,
+    0.207,
+    0.336
+   ]
+  },
+  "materials": [
+   {
+    "name": "grass",
+    "color": [
+     0.138,
+     0.216,
+     0.054
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   }
+  ]
+ },
+ "nature-plant-flatshort": {
+  "group": "bush",
+  "source": "kenney-nature-kit/plant_flatShort.glb",
+  "bytes": 3924,
+  "bounds": {
+   "min": [
+    -0.138809934,
+    0,
+    -0.138809934
+   ],
+   "max": [
+    0.138809934,
+    0.2350794,
+    0.138809934
+   ],
+   "size": [
+    0.278,
+    0.235,
+    0.278
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   }
+  ]
+ },
+ "nature-plant-flattall": {
+  "group": "bush",
+  "source": "kenney-nature-kit/plant_flatTall.glb",
+  "bytes": 3468,
+  "bounds": {
+   "min": [
+    -0.13582781,
+    1.21277386e-31,
+    -0.13582781
+   ],
+   "max": [
+    0.13582781,
+    0.284309417,
+    0.13582781
+   ],
+   "size": [
+    0.272,
+    0.284,
+    0.272
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   }
+  ]
+ },
+ "nature-grass": {
+  "group": "grass",
+  "source": "kenney-nature-kit/grass.glb",
+  "bytes": 11484,
+  "bounds": {
+   "min": [
+    -0.1988366,
+    0,
+    -0.239338756
+   ],
+   "max": [
+    0.1822374,
+    0.254,
+    0.152844042
+   ],
+   "size": [
+    0.381,
+    0.254,
+    0.392
+   ]
+  },
+  "materials": [
+   {
+    "name": "grass",
+    "color": [
+     0.138,
+     0.216,
+     0.054
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   }
+  ]
+ },
+ "nature-grass-large": {
+  "group": "grass",
+  "source": "kenney-nature-kit/grass_large.glb",
+  "bytes": 18492,
+  "bounds": {
+   "min": [
+    -0.199141771,
+    0,
+    -0.212095484
+   ],
+   "max": [
+    0.209856063,
+    0.254,
+    0.1957935
+   ],
+   "size": [
+    0.409,
+    0.254,
+    0.408
+   ]
+  },
+  "materials": [
+   {
+    "name": "grass",
+    "color": [
+     0.138,
+     0.216,
+     0.054
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   }
+  ]
+ },
+ "nature-grass-leafs": {
+  "group": "grass",
+  "source": "kenney-nature-kit/grass_leafs.glb",
+  "bytes": 4596,
+  "bounds": {
+   "min": [
+    -0.123039968,
+    -1.80477853e-16,
+    -0.133426413
+   ],
+   "max": [
+    0.11144603,
+    0.1425,
+    0.123881839
+   ],
+   "size": [
+    0.234,
+    0.143,
+    0.257
+   ]
+  },
+  "materials": [
+   {
+    "name": "grass",
+    "color": [
+     0.138,
+     0.216,
+     0.054
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   }
+  ]
+ },
+ "nature-grass-leafslarge": {
+  "group": "grass",
+  "source": "kenney-nature-kit/grass_leafsLarge.glb",
+  "bytes": 13972,
+  "bounds": {
+   "min": [
+    -0.241610274,
+    -1.80477853e-16,
+    -0.243062243
+   ],
+   "max": [
+    0.23428686,
+    0.1425,
+    0.244245991
+   ],
+   "size": [
+    0.476,
+    0.143,
+    0.487
+   ]
+  },
+  "materials": [
+   {
+    "name": "grass",
+    "color": [
+     0.138,
+     0.216,
+     0.054
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   }
+  ]
+ },
+ "nature-flower-reda": {
+  "group": "flower",
+  "source": "kenney-nature-kit/flower_redA.glb",
+  "bytes": 7124,
+  "bounds": {
+   "min": [
+    -0.1045345,
+    0,
+    -0.09052953
+   ],
+   "max": [
+    0.05456302,
+    0.2925,
+    0.09052953
+   ],
+   "size": [
+    0.159,
+    0.292,
+    0.181
+   ]
+  },
+  "materials": [
+   {
+    "name": "grass",
+    "color": [
+     0.138,
+     0.216,
+     0.054
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   },
+   {
+    "name": "colorRed",
+    "color": [
+     0.434,
+     0.084,
+     0.065
+    ],
+    "raw": [
+     0.878,
+     0.29,
+     0.314
+    ]
+   }
+  ]
+ },
+ "nature-flower-yellowa": {
+  "group": "flower",
+  "source": "kenney-nature-kit/flower_yellowA.glb",
+  "bytes": 7132,
+  "bounds": {
+   "min": [
+    -0.1045345,
+    0,
+    -0.09052953
+   ],
+   "max": [
+    0.05456302,
+    0.1925,
+    0.09052953
+   ],
+   "size": [
+    0.159,
+    0.193,
+    0.181
+   ]
+  },
+  "materials": [
+   {
+    "name": "grass",
+    "color": [
+     0.138,
+     0.216,
+     0.054
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   },
+   {
+    "name": "colorYellow",
+    "color": [
+     0.631,
+     0.445,
+     0.107
+    ],
+    "raw": [
+     0.996,
+     0.694,
+     0.278
+    ]
+   }
+  ]
+ },
+ "nature-flower-purplea": {
+  "group": "flower",
+  "source": "kenney-nature-kit/flower_purpleA.glb",
+  "bytes": 7136,
+  "bounds": {
+   "min": [
+    -0.1045345,
+    0,
+    -0.09052953
+   ],
+   "max": [
+    0.05456302,
+    0.242499992,
+    0.09052953
+   ],
+   "size": [
+    0.159,
+    0.242,
+    0.181
+   ]
+  },
+  "materials": [
+   {
+    "name": "grass",
+    "color": [
+     0.138,
+     0.216,
+     0.054
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   },
+   {
+    "name": "colorPurple",
+    "color": [
+     0.262,
+     0.188,
+     0.434
+    ],
+    "raw": [
+     0.624,
+     0.537,
+     1
+    ]
+   }
+  ]
+ },
+ "nature-flower-redb": {
+  "group": "flower",
+  "source": "kenney-nature-kit/flower_redB.glb",
+  "bytes": 8096,
+  "bounds": {
+   "min": [
+    -0.1287269,
+    0,
+    -0.119589768
+   ],
+   "max": [
+    0.07860767,
+    0.25849998,
+    0.119589768
+   ],
+   "size": [
+    0.207,
+    0.258,
+    0.239
+   ]
+  },
+  "materials": [
+   {
+    "name": "grass",
+    "color": [
+     0.138,
+     0.216,
+     0.054
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   },
+   {
+    "name": "colorRed",
+    "color": [
+     0.434,
+     0.084,
+     0.065
+    ],
+    "raw": [
+     0.878,
+     0.29,
+     0.314
+    ]
+   }
+  ]
+ },
+ "nature-cactus-short": {
+  "group": "cactus",
+  "source": "kenney-nature-kit/cactus_short.glb",
+  "bytes": 8832,
+  "bounds": {
+   "min": [
+    -0.16833514,
+    -4.28151539e-18,
+    -0.117350176
+   ],
+   "max": [
+    0.173326463,
+    0.533,
+    0.179839432
+   ],
+   "size": [
+    0.342,
+    0.533,
+    0.297
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   }
+  ]
+ },
+ "nature-cactus-tall": {
+  "group": "cactus",
+  "source": "kenney-nature-kit/cactus_tall.glb",
+  "bytes": 9656,
+  "bounds": {
+   "min": [
+    -0.199461281,
+    0,
+    -0.132479534
+   ],
+   "max": [
+    0.196788669,
+    0.75,
+    0.206602529
+   ],
+   "size": [
+    0.396,
+    0.75,
+    0.339
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   }
+  ]
+ },
+ "nature-lily-large": {
+  "group": "wetland",
+  "source": "kenney-nature-kit/lily_large.glb",
+  "bytes": 8096,
+  "bounds": {
+   "min": [
+    -0.135931343,
+    0,
+    -0.156960011
+   ],
+   "max": [
+    0.135931343,
+    0.098,
+    0.156960011
+   ],
+   "size": [
+    0.272,
+    0.098,
+    0.314
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   },
+   {
+    "name": "colorRed",
+    "color": [
+     0.434,
+     0.084,
+     0.065
+    ],
+    "raw": [
+     0.878,
+     0.29,
+     0.314
+    ]
+   },
+   {
+    "name": "leafsDark",
+    "color": [
+     0.034,
+     0.076,
+     0.034
+    ],
+    "raw": [
+     0.169,
+     0.651,
+     0.667
+    ]
+   }
+  ]
+ },
+ "nature-lily-small": {
+  "group": "wetland",
+  "source": "kenney-nature-kit/lily_small.glb",
+  "bytes": 5684,
+  "bounds": {
+   "min": [
+    -0.09439677,
+    2.00370668e-32,
+    -0.109
+   ],
+   "max": [
+    0.09439677,
+    0.04,
+    0.109
+   ],
+   "size": [
+    0.189,
+    0.04,
+    0.218
+   ]
+  },
+  "materials": [
+   {
+    "name": "leafsGreen",
+    "color": [
+     0.098,
+     0.181,
+     0.048
+    ],
+    "raw": [
+     0.161,
+     0.788,
+     0.671
+    ]
+   },
+   {
+    "name": "leafsDark",
+    "color": [
+     0.034,
+     0.076,
+     0.034
+    ],
+    "raw": [
+     0.169,
+     0.651,
+     0.667
+    ]
+   }
+  ]
+ },
+ "nature-mushroom-red": {
+  "group": "wetland",
+  "source": "kenney-nature-kit/mushroom_red.glb",
+  "bytes": 6360,
+  "bounds": {
+   "min": [
+    -0.08607133,
+    0,
+    -0.09540864
+   ],
+   "max": [
+    0.0878958851,
+    0.2028,
+    0.105471358
+   ],
+   "size": [
+    0.174,
+    0.203,
+    0.201
+   ]
+  },
+  "materials": [
+   {
+    "name": "_defaultMat",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "raw": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "colorRed",
+    "color": [
+     0.434,
+     0.084,
+     0.065
+    ],
+    "raw": [
+     0.878,
+     0.29,
+     0.314
+    ]
+   }
+  ]
+ },
+ "nature-mushroom-tan": {
+  "group": "wetland",
+  "source": "kenney-nature-kit/mushroom_tan.glb",
+  "bytes": 5800,
+  "bounds": {
+   "min": [
+    -0.09476968,
+    4.00741335e-32,
+    -0.105452634
+   ],
+   "max": [
+    0.0965942442,
+    0.153896362,
+    0.115515359
+   ],
+   "size": [
+    0.191,
+    0.154,
+    0.221
+   ]
+  },
+  "materials": [
+   {
+    "name": "_defaultMat",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "raw": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "name": "colorTan",
+    "color": [
+     0.503,
+     0.381,
+     0.216
+    ],
+    "raw": [
+     1,
+     0.682,
+     0.435
+    ]
+   }
+  ]
+ },
+ "nature-hanging-moss": {
+  "group": "wetland",
+  "source": "kenney-nature-kit/hanging_moss.glb",
+  "bytes": 4760,
+  "bounds": {
+   "min": [
+    -0.0799168,
+    0,
+    0.465
+   ],
+   "max": [
+    0.0799168,
+    0.4784801,
+    0.5
+   ],
+   "size": [
+    0.16,
+    0.478,
+    0.035
+   ]
+  },
+  "materials": [
+   {
+    "name": "grass",
+    "color": [
+     0.138,
+     0.216,
+     0.054
+    ],
+    "raw": [
+     0.173,
+     0.847,
+     0.722
+    ]
+   }
+  ]
+ },
+ "nature-log": {
+  "group": "debris",
+  "source": "kenney-nature-kit/log.glb",
+  "bytes": 14308,
+  "bounds": {
+   "min": [
+    -0.109243855,
+    -5.636549e-13,
+    -0.355
+   ],
+   "max": [
+    0.124717154,
+    0.173205093,
+    0.355
+   ],
+   "size": [
+    0.234,
+    0.173,
+    0.71
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "woodInner",
+    "color": [
+     0.434,
+     0.305,
+     0.175
+    ],
+    "raw": [
+     0.961,
+     0.843,
+     0.733
+    ]
+   }
+  ]
+ },
+ "nature-log-large": {
+  "group": "debris",
+  "source": "kenney-nature-kit/log_large.glb",
+  "bytes": 7944,
+  "bounds": {
+   "min": [
+    -0.5,
+    -2.25597316e-17,
+    -0.2527415
+   ],
+   "max": [
+    0.5,
+    0.416719437,
+    0.296580136
+   ],
+   "size": [
+    1,
+    0.417,
+    0.549
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "woodInner",
+    "color": [
+     0.434,
+     0.305,
+     0.175
+    ],
+    "raw": [
+     0.961,
+     0.843,
+     0.733
+    ]
+   }
+  ]
+ },
+ "nature-log-stack": {
+  "group": "debris",
+  "source": "kenney-nature-kit/log_stack.glb",
+  "bytes": 10916,
+  "bounds": {
+   "min": [
+    -0.22471714,
+    -8.34465e-8,
+    -0.355
+   ],
+   "max": [
+    0.2,
+    0.346410125,
+    0.355
+   ],
+   "size": [
+    0.425,
+    0.346,
+    0.71
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "woodInner",
+    "color": [
+     0.434,
+     0.305,
+     0.175
+    ],
+    "raw": [
+     0.961,
+     0.843,
+     0.733
+    ]
+   }
+  ]
+ },
+ "nature-stump-old": {
+  "group": "debris",
+  "source": "kenney-nature-kit/stump_old.glb",
+  "bytes": 9556,
+  "bounds": {
+   "min": [
+    -0.1606477,
+    0,
+    -0.1855
+   ],
+   "max": [
+    0.1958793,
+    0.266499966,
+    0.1855
+   ],
+   "size": [
+    0.357,
+    0.266,
+    0.371
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   }
+  ]
+ },
+ "nature-stump-oldtall": {
+  "group": "debris",
+  "source": "kenney-nature-kit/stump_oldTall.glb",
+  "bytes": 9556,
+  "bounds": {
+   "min": [
+    -0.1606477,
+    0,
+    -0.1855
+   ],
+   "max": [
+    0.1958793,
+    0.6665,
+    0.1855
+   ],
+   "size": [
+    0.357,
+    0.666,
+    0.371
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   }
+  ]
+ },
+ "nature-stump-round": {
+  "group": "debris",
+  "source": "kenney-nature-kit/stump_round.glb",
+  "bytes": 5660,
+  "bounds": {
+   "min": [
+    -0.160647675,
+    0,
+    -0.1855
+   ],
+   "max": [
+    0.160647675,
+    0.2065,
+    0.1855
+   ],
+   "size": [
+    0.321,
+    0.206,
+    0.371
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "woodInner",
+    "color": [
+     0.434,
+     0.305,
+     0.175
+    ],
+    "raw": [
+     0.961,
+     0.843,
+     0.733
+    ]
+   }
+  ]
+ },
+ "nature-stump-rounddetailed": {
+  "group": "debris",
+  "source": "kenney-nature-kit/stump_roundDetailed.glb",
+  "bytes": 8204,
+  "bounds": {
+   "min": [
+    -0.1606477,
+    0,
+    -0.1855
+   ],
+   "max": [
+    0.1958793,
+    0.2065,
+    0.1855
+   ],
+   "size": [
+    0.357,
+    0.206,
+    0.371
+   ]
+  },
+  "materials": [
+   {
+    "name": "woodBark",
+    "color": [
+     0.138,
+     0.084,
+     0.048
+    ],
+    "raw": [
+     0.886,
+     0.514,
+     0.341
+    ]
+   },
+   {
+    "name": "woodInner",
+    "color": [
+     0.434,
+     0.305,
+     0.175
+    ],
+    "raw": [
+     0.961,
+     0.843,
+     0.733
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,49 @@
+.preview-world,
+#game.preview-hud,
+#game.frontline-3d-hud {
+  width: min(1280px, 100vw, 177.7778vh);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  filter: none;
+}
+
+.preview-world {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+#game.preview-hud,
+#game.frontline-3d-hud {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  box-shadow: none;
+  cursor: none;
+}
+
+#game.frontline-3d-hud { cursor: default; }
+#game.preview-map-open { cursor: default; }
+
+body:has(#game.preview-hud) #toast {
+  top: auto;
+  bottom: calc(50% - min(360px, 28.125vw, 50vh) + 64px);
+  max-width: min(440px, 80vw);
+  padding: 7px 13px;
+  border: 1px solid #a9cabb4a;
+  border-radius: 9px;
+  background: #101c1aeb;
+  color: #f3ce84;
+  font-size: 13px;
+  text-align: center;
+}
+
+.home-actions:has(#home-preview:not([hidden])) {
+  flex-wrap: wrap;
+}
+
+#home-preview {
+  flex: 0 0 auto;
+  font-size: 15px;
+}

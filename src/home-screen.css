@@ -79,3 +79,21 @@
 }
 @media (prefers-reduced-motion:reduce) { .home-atmosphere { animation:none; } .command-home button { transition:none; } }
 html[data-render-quality=low] .home-atmosphere { animation:none; }
+
+/* Internal expedition briefing: keep existing mode actions unchanged. */
+.home-modes { overflow-y:auto; min-height:0; }
+.home-mode[data-mode=expedition] { color:#f4e4c1; background:linear-gradient(90deg,#a989483b,#a989480a); gap:clamp(7px,1vw,15px); letter-spacing:1px; }
+.home-mode[data-mode=expedition]:hover,.home-mode[data-mode=expedition][aria-pressed=true] { background:linear-gradient(90deg,#b9995661,#a9894815); }
+.home-mode-tag { color:#f3dfaa; border:1px solid #bd9c58a8; padding:3px 6px; font-size:10px; letter-spacing:0; white-space:nowrap; }
+.home-expedition-dialog { box-sizing:border-box; width:min(560px,calc(100% - 32px)); max-height:calc(100% - 32px); overflow:auto; padding:clamp(20px,5vw,34px); margin:auto; background:#19221c; color:#eeeadc; border:1px solid #a78d54; box-shadow:0 14px 70px #000a; }
+.home-expedition-dialog::backdrop { background:#070d0bd6; }
+#menu .home-expedition-dialog h2 { margin:0 0 12px; color:#f4ead2; font-size:clamp(27px,6vw,38px); border:0; padding:0; line-height:1.2; }
+.home-expedition-dialog p { margin:0 0 16px; font-size:14px; line-height:1.6; }
+.home-expedition-dialog .expedition-kicker { color:#ddc68d; font-size:11px; letter-spacing:2px; }
+.home-expedition-dialog ol { margin:0 0 20px; padding:0 0 0 25px; color:#ddc68d; }
+.home-expedition-dialog li { padding:8px 0; }
+.home-expedition-dialog li span { display:block; margin-top:4px; color:#d3d9ca; font-size:13px; }
+.home-expedition-dialog .home-action { max-width:none; min-height:44px; font-size:14px; }
+@media(max-width:760px){.home-mode[data-mode=expedition]{flex:0 0 100%; justify-content:center;}.home-modes{overflow-y:visible;}}
+
+.expedition-launch-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;}.expedition-launch-row>a{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;flex:0 1 auto;}.expedition-launch-row>a:focus-visible{outline:3px solid #f8dd97;outline-offset:2px;}

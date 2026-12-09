@@ -34,7 +34,8 @@
     ctx.fillStyle = '#101916'; ctx.fillRect(0, 0, width, 48); ctx.fillRect(0, bottom, width, 144);
     ctx.strokeStyle = c.line; ctx.beginPath(); ctx.moveTo(0, 47.5); ctx.lineTo(width, 47.5); ctx.moveTo(0, bottom + .5); ctx.lineTo(width, bottom + .5); ctx.stroke();
     text(state.levelName, 18, 31, 18, c.ink, 390);
-    text(state.mode === 'zombie' ? `第 ${state.wave} 波${state.wave > 0 && state.wave % 10 === 0 ? ' · 血月' : ''}` : state.mode === 'training' ? '自由训练' : '战役行动', 435, 30, 15, c.gold);
+    const modeLabel=state.mode==='zombie'?`第 ${state.wave} 波${state.wave>0&&state.wave%10===0?' · 血月':''}`:state.mode==='training'?'自由训练':state.mode==='preview'?'3D 样板':'战役行动';
+    text(modeLabel, 435, 30, 15, c.gold);
     const heading = ((number((v || p).angle) * 180 / Math.PI + 90) % 360 + 360) % 360;
     const directions = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
     text(`${directions[Math.round(heading / 45) % 8]} ${Math.round(heading).toString().padStart(3, '0')}°`, 670, 30, 12, c.muted);

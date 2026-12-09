@@ -1,0 +1,46 @@
+{
+ "extra-dune": {
+  "source": "tools/build-extra-props.mjs（程序化建模）",
+  "bytes": 67224,
+  "triangles": 2640,
+  "vertices": 1395,
+  "sizeMetres": [
+   4.3,
+   0.51,
+   2.8
+  ]
+ },
+ "extra-mud-mound": {
+  "source": "tools/build-extra-props.mjs（程序化建模）",
+  "bytes": 44004,
+  "triangles": 1682,
+  "vertices": 911,
+  "sizeMetres": [
+   2.5,
+   0.32,
+   2
+  ]
+ },
+ "extra-boardwalk": {
+  "source": "tools/build-extra-props.mjs（程序化建模）",
+  "bytes": 15208,
+  "triangles": 180,
+  "vertices": 360,
+  "sizeMetres": [
+   2.09,
+   0.35,
+   2.43
+  ]
+ },
+ "extra-scrap-pile": {
+  "source": "tools/build-extra-props.mjs（程序化建模）",
+  "bytes": 20108,
+  "triangles": 522,
+  "vertices": 439,
+  "sizeMetres": [
+   1.38,
+   0.46,
+   0.82
+  ]
+ }
+}
