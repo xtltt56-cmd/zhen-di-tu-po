@@ -49,6 +49,16 @@
         rest:new T.Vector3(),flat:foot.quaternion.clone(),planted:false,lastPhase:0};
     });
     const chest=joint('UpperBody');
+    const gestures=[["UpperBody",.20],["UpperArm.R",-.78],["ForeArm.R",.54],
+      ['UpperArm.L',-.22],['ForeArm.L',.22]].map(([name,amount])=>{
+        const bone=joint(name);
+        return {bone,axis:new T.Vector3(0,0,1),name,amount,base:bone?.quaternion.clone()};
+      }).filter(g=>g.bone);
+    let gesturePainted=false;
+    function clearGesture(){
+      if(gesturePainted)for(const g of gestures)g.bone.quaternion.copy(g.base);
+      gesturePainted=false;
+    }
     const hip=new T.Vector3(),knee=new T.Vector3(),ankle=new T.Vector3(),target=new T.Vector3();
     const axis=new T.Vector3(),bend=new T.Vector3(),jointTarget=new T.Vector3(),from=new T.Vector3(),to=new T.Vector3();
     const direction=new T.Vector3(),nominal=new T.Vector3(),facing=new T.Vector3();
@@ -148,7 +158,8 @@
       }
     }
 
-    function update(dt,{dx=0,dz=0,aim=false,fire=false,impact=false,turn=0}={}){
+    function update(dt,{dx=0,dz=0,aim=false,fire=false,impact=false,turn=0,motion=null}={}){
+      clearGesture();
       const measured=dt>0?Math.hypot(dx,dz)/dt:0;
       const velocity=measured<13?measured:0;
       speed+=(velocity-speed)*Math.min(1,dt*(velocity<speed?15:10));
@@ -174,14 +185,23 @@
         from.copy(axes.y).applyQuaternion(world);
         chest.quaternion.multiply(q.setFromAxisAngle(from,clamp(turn,-.88,.88)));
       }
+      if(motion){
+        for(const g of gestures){
+          g.base.copy(g.bone.quaternion);
+          const weight=motion.kind==='chop'&&g.name==='UpperArm.L'?1.65:1;
+          g.bone.quaternion.multiply(q.setFromAxisAngle(g.axis,motion.arc*g.amount*weight));
+        }
+        gesturePainted=true;
+      }
       ground(dt,dx,dz,frequency,run);
       previousSpeed=speed;
-      return {base:name,upper:upperName,weight:groundWeight,phase};
+      return {base:name,upper:motion?motion.kind:upperName,actionPhase:motion?.phase??null,weight:groundWeight,phase};
     }
 
     function death(kind,age){
       const action=terminal.get(global.InfantryDeath.profiles[kind]?.clip);
       if(!action)return false;
+      clearGesture();
       if(dead!==action){
         dead=action;
         mixer.stopAllAction();

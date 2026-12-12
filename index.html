@@ -79,22 +79,32 @@
 <script src="src/building-damage.js"></script>
 <script src="src/infantry-death.js"></script>
 <script src="src/infantry-animation.js"></script>
+<script src="src/expedition-action-motion.js"></script>
 <script src="src/pathfinding-system.js"></script>
 <script src="src/campaign-navigation.js"></script>
 <script src="src/combat-feedback-system.js"></script>
 <script src="src/frontline-visuals.js"></script>
 <script src="src/environment-v5.js"></script>
 <script src="src/frontline-duel-system.js"></script>
+<script src="src/game-field-guide.js"></script>
 <script src="src/home-screen.js"></script>
 <script src="src/scene-scale.js"></script>
 <script src="src/trench-terrain.js"></script>
+<script src="src/expedition-vehicle-ground.js"></script>
 <script src="src/campaign-preview-map.js"></script>
 <script src="src/campaign-preview-hud.js"></script>
 <script src="src/campaign-preview-models.js"></script>
 <script src="src/campaign-preview-projectiles.js"></script>
 <script src="src/expedition-equipment.js"></script>
 <script src="src/expedition-world.js"></script>
+<script src="src/expedition-cabinet-site.js"></script>
 <script src="src/campaign-preview-3d.js"></script>
+<script src="src/expedition-wilderness-ambient.js"></script>
+<script src="src/expedition-neutral-npc-response.js"></script>
+<link rel="stylesheet" href="src/expedition-home.css">
+<script src="src/expedition-base.js"></script>
+<script src="src/expedition-home.js"></script>
+<script src="src/expedition-bunker.js"></script>
 <script src="src/expedition-mode.js"></script>
 <script src="src/expedition-navigation.js"></script>
 <script src="src/expedition-hud.js"></script>
@@ -320,7 +330,10 @@ function createAlly(type){
 function buyAlly(type){let cost=allyCosts[type];if(allies.filter(a=>!a.dead).length>=16){message('普通模式队友人数已达上限 16 人');return}if(scene!=='play'||player.spawnPoints<cost){message(`增援点不足，需要 ${cost}`);return}player.spawnPoints-=cost;allies.push(createAlly(type));message(`${type==='rifle'?'步枪兵':type==='mg'?'机枪兵':type==='sniper'?'狙击兵':'工兵'}加入小队`)}
 function updateAllyAntiVehicle(){for(const a of allies){if(a.dead||a.inVehicle||a.type!=='engineer'||a.fire>0)continue;let target=enemyVehicles.filter(v=>!v.dead&&dist(v,a)<900&&canLockMissile(a,v)).sort((u,v)=>dist(u,a)-dist(v,a))[0];if(target){let ang=Math.atan2(target.y-a.y,target.x-a.x);a.angle=ang;shoot(a,ang,68,350,rnd(-.012,.012));let missile=bullets[bullets.length-1];configureShell(missile,'heat',68,30,2.8);missile.homing=true;missile.target=target;missile.turnRate=2.7;missile.missile='stinger';a.fire=5.2}}}
 function updateAllies(dt){for(const a of allies){if(a.dead)continue;if(a.inVehicle){a.x=a.inVehicle.x;a.y=a.inVehicle.y;a.fire-=dt;if(a.inVehicle.openTop){let target=enemies.filter(e=>!e.dead&&dist(e,a)<a.detect).sort((u,v)=>dist(u,a)-dist(v,a))[0];if(target&&a.fire<=0){let ang=Math.atan2(target.y-a.y,target.x-a.x);a.angle=ang;if(a.type==='engineer'){shoot(a,ang,a.damage,290,rnd(-.025,.025));configureShell(bullets[bullets.length-1],'heat',a.damage,42,2.4)}else shoot(a,ang,a.damage,a.type==='sniper'?1050:680,a.type==='sniper'?rnd(-.012,.012):rnd(-.055,.055));a.fire=a.rate}}continue}a.fire-=dt;a.hit=Math.max(0,a.hit-dt);let target=enemies.filter(e=>!e.dead&&dist(e,a)<a.detect).sort((u,v)=>dist(u,a)-dist(v,a))[0];if(target&&!player.inVehicle){let d=dist(target,a),ang=Math.atan2(target.y-a.y,target.x-a.x);a.angle=ang;if(d>a.range*.72)smartMove(a,ang,a.speed,dt,a.r,null,target);if(d<a.range&&a.fire<=0){if(a.type==='engineer'){shoot(a,ang,a.damage,290,rnd(-.025,.025));configureShell(bullets[bullets.length-1],'heat',a.damage,42,2.4)}else shoot(a,ang,a.damage,a.type==='sniper'?1050:680,a.type==='sniper'?rnd(-.012,.012):rnd(-.055,.055));a.fire=a.rate}}else{let leader=player.inVehicle||player,d=dist(a,leader),follow=player.inVehicle?42:105;if(d>follow){let ang=Math.atan2(leader.y-a.y,leader.x-a.x);a.angle=ang;smartMove(a,ang,a.speed,dt,a.r,null,leader)}}}}
-function makeVehicle(type,p){const profiles={apc:{name:'CM34 装甲车',r:26,hp:650,capacity:6,move:250,gun:18,sideGun:8,bulletFactor:.18,shellFactor:.78},humvee:{name:'M1151 军用悍马',r:22,hp:240,capacity:4,move:310,openTop:true,bulletFactor:.5,shellFactor:.8,crewFactor:.55},hstv:{name:'HSTV-L 轻型坦克',r:29,hp:1100,capacity:3,move:225,main:175,reload:1.5,shellSpeed:590,blast:90,coax:10,bulletFactor:.03,shellFactor:.5},m1:{name:'M1A2 重型主战坦克',r:35,hp:2600,capacity:4,move:190,main:340,reload:2.5,shellSpeed:760,blast:140,coax:12,autoGun:true,aps:4,bulletFactor:.006,frontFactor:.0015,shellFactor:.36,frontShellFactor:.2},t90m:{name:'T-90M 主战坦克',r:35,hp:2500,capacity:3,move:195,main:320,reload:3,shellSpeed:735,blast:130,coax:12,autoGun:true,bulletFactor:.008,frontFactor:.002,shellFactor:.34,frontShellFactor:.2,frontLockImmune:true},bmpt:{name:'BMPT 坦克歼击车',r:35,hp:2550,capacity:5,move:188,gun:18,bulletFactor:.008,shellFactor:.38},apache:{name:'AH-64D 守护者阿帕奇',r:32,hp:980,capacity:2,move:285,gun:17,airborne:true,altitude:150,flares:4,bulletFactor:.34,shellFactor:.55},police:{name:'巡逻警车',r:20,hp:180,capacity:2,move:330,openTop:true,bulletFactor:.5,shellFactor:.8,crewFactor:.55},truck:{name:'货运卡车',r:24,hp:260,capacity:2,move:280,openTop:true,bulletFactor:.5,shellFactor:.8,crewFactor:.55}}[type];return {...p,...profiles,type,baseMove:profiles.move,moduleState:VehicleModuleSystem.create(type),hp:profiles.hp,max:profiles.hp,crew:[],ammoType:'he',baseReload:profiles.reload,autoGunBase:!!profiles.autoGun,angle:-Math.PI/2,turret:-Math.PI/2,aaTurret:-Math.PI/2,speed:0,stationary:0,lastDamage:0,disabled:false,fire:0,coaxFire:0,aaFire:0,leftFire:0,rightFire:0,heat:0,missileAmmo:4,missileFire:0,missileReload:0,grenadeFire:0,aps:profiles.aps||0,flares:profiles.flares||0,dead:false}}
+const campaignVehicleProfiles={
+  'civil-sedan':{name:'民用轿车',r:20,hp:160,capacity:4,move:265,bulletFactor:.82,shellFactor:.94},
+  'civil-humvee':{name:'民用悍马',r:24,hp:230,capacity:5,move:235,bulletFactor:.62,shellFactor:.84},apc:{name:'CM34 装甲车',r:26,hp:650,capacity:6,move:250,gun:18,sideGun:8,bulletFactor:.18,shellFactor:.78},humvee:{name:'M1151 军用悍马',r:22,hp:240,capacity:4,move:310,openTop:true,bulletFactor:.5,shellFactor:.8,crewFactor:.55},hstv:{name:'HSTV-L 轻型坦克',r:29,hp:1100,capacity:3,move:225,main:175,reload:1.5,shellSpeed:590,blast:90,coax:10,bulletFactor:.03,shellFactor:.5},m1:{name:'M1A2 重型主战坦克',r:35,hp:2600,capacity:4,move:190,main:340,reload:2.5,shellSpeed:760,blast:140,coax:12,autoGun:true,aps:4,bulletFactor:.006,frontFactor:.0015,shellFactor:.36,frontShellFactor:.2},t90m:{name:'T-90M 主战坦克',r:35,hp:2500,capacity:3,move:195,main:320,reload:3,shellSpeed:735,blast:130,coax:12,autoGun:true,bulletFactor:.008,frontFactor:.002,shellFactor:.34,frontShellFactor:.2,frontLockImmune:true},bmpt:{name:'BMPT 坦克歼击车',r:35,hp:2550,capacity:5,move:188,gun:18,bulletFactor:.008,shellFactor:.38},apache:{name:'AH-64D 守护者阿帕奇',r:32,hp:980,capacity:2,move:285,gun:17,airborne:true,altitude:150,flares:4,bulletFactor:.34,shellFactor:.55},police:{name:'巡逻警车',r:20,hp:180,capacity:2,move:330,openTop:true,bulletFactor:.5,shellFactor:.8,crewFactor:.55},truck:{name:'货运卡车',r:24,hp:260,capacity:2,move:280,openTop:true,bulletFactor:.5,shellFactor:.8,crewFactor:.55}};
+function makeVehicle(type,p){const profiles=campaignVehicleProfiles[type];return {...p,...profiles,type,baseMove:profiles.move,moduleState:VehicleModuleSystem.create(type),hp:profiles.hp,max:profiles.hp,crew:[],ammoType:'he',baseReload:profiles.reload,autoGunBase:!!profiles.autoGun,angle:-Math.PI/2,turret:-Math.PI/2,aaTurret:-Math.PI/2,speed:0,stationary:0,lastDamage:0,disabled:false,fire:0,coaxFire:0,aaFire:0,leftFire:0,rightFire:0,heat:0,missileAmmo:4,missileFire:0,missileReload:0,grenadeFire:0,aps:profiles.aps||0,flares:profiles.flares||0,dead:false}}
 function inputWorld(){return {x:mouse.x+cam.x,y:mouse.y+cam.y}}function inTrench(o){return trenches.some(t=>o.x>t.x-t.w/2&&o.x<t.x+t.w/2&&o.y>t.y-t.h/2&&o.y<t.y+t.h/2)}function solid(o,rad,ignore){for(const c of covers)if(c.hp>0&&Math.hypot(o.x-c.x,o.y-c.y)<rad+c.r)return true;for(const v of [...vehicles,...enemyVehicles])if(v!==ignore&&!v.dead&&Math.hypot(o.x-v.x,o.y-v.y)<rad+v.r)return true;return false}
 function lineBlocked(a,b,padding=3){if(usesSampleRules())return covers.some(c=>c.hp>0&&BattleCollision.segmentContact(a,b,BattleCollision.shape(c),padding)<1);let dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy;if(len2<1)return false;for(const c of covers)if(c.hp>0){let t=clamp(((c.x-a.x)*dx+(c.y-a.y)*dy)/len2,0,1),px=a.x+dx*t,py=a.y+dy*t;if(Math.hypot(c.x-px,c.y-py)<c.r+padding&&dist(a,c)>c.r+8&&dist(b,c)>c.r+8)return true}return false}
 function hasLineOfSight(a,b){return !lineBlocked(a,b,2)}
@@ -356,6 +369,9 @@ function ramBuildingsAt(tank,px,py){
   }
 }
 function damageBuildingCover(cover,amount,source){
+  if(previewBattle?.expedition && (source===player||source?.owner===player||source?.from==='p'||source===player?.inVehicle)){
+    if(ExpeditionMode.noticeCivilianHit?.(cover,amount))return;
+  }
   const transition=BuildingDamage.damage(cover,amount);
   if(!transition||transition.before===transition.after)return;
   const collapse=transition.after==='ruined',life=collapse?1.24:.58;
@@ -552,7 +568,13 @@ function makeDefenseLine(radius,initialLevel,id){let max=zombieDefenseDurability
 function makeFortifiedWallLine(radius,id){let line=makeDefenseLine(radius,2,id);for(const i of[0,5,10,15])Object.assign(line.segments[i],{level:3,hp:zombieDefenseDurability[3],max:zombieDefenseDurability[3],fire:0});return line}
 function setupZombieMode(){enemies=[];enemyVehicles=[];factory={x:zombieLevel.w/2,y:zombieLevel.h/2,hp:5200,max:5200};player.x=factory.x-90;player.y=factory.y+40;for(const [i,a] of allies.entries()){a.x=factory.x-140+(i%2)*55;a.y=factory.y-80+Math.floor(i/2)*55}defenseLines=[makeDefenseLine(300,1,0),makeDefenseLine(420,0,1),makeDefenseLine(540,0,2),makeDefenseLine(660,0,3)];defenseExpansion=0;spawnFactoryTurrets();wave=0;waveDelay=2;autoSummon={type:'rifle',cooldown:1};mission={type:'training',label:'守卫兵工厂 · 无限防守'};updateCombatCamera(zombieLevel);message('丧尸模式：守卫城区兵工厂')}
 function spawnFactoryTurrets(){for(let i=0;i<4;i++){let a=i*Math.PI/2;allies.push({x:factory.x+Math.cos(a)*175,y:factory.y+Math.sin(a)*175,type:'turret',fixedTurret:true,friendly:true,angle:a,fire:0,dead:false,hit:0,inVehicle:null,r:21,hp:520,maxHp:520,speed:0,rate:.74,damage:18,range:720,detect:0})}}
-function spawnZombie(kind='walker'){let bloodMoon=wave>0&&wave%10===0,titan=kind==='titan',large=kind==='brute'||titan,hp=(titan?9000:large?3200:kind==='runner'?165:240)*(bloodMoon?1.5:1),speed=(titan?34:large?66:kind==='runner'?150:98)*(bloodMoon?1.3:1),a=Math.random()*Math.PI*2,r=Math.min(zombieLevel.w,zombieLevel.h)*.47;enemies.push({x:clamp(factory.x+Math.cos(a)*r,55,zombieLevel.w-55),y:clamp(factory.y+Math.sin(a)*r,55,zombieLevel.h-55),type:titan?'titan':large?'brute':'zombie',zombieKind:kind,zombie:true,large,titan,hp,maxHp:hp,r:titan?48:large?30:16,speed,rate:1,damage:titan?700:large?350:60,range:0,detect:0,fire:0,alert:-999,dead:false,hit:0,bloodMoon})}
+const siegeInfectedProfiles={
+  walker:{name:'普通丧尸',hp:240,speed:98,art:'assets/zombies-v3/walker.png'},
+  runner:{name:'奔跑丧尸',hp:165,speed:150,art:'assets/zombies-v3/runner.png'},
+  brute:{name:'蛮力丧尸',hp:3200,speed:66,art:'assets/zombies-v3/brute.png'},
+  titan:{name:'泰坦丧尸',hp:9000,speed:34,art:'assets/zombies-v3/titan.png'},
+};
+function spawnZombie(kind='walker'){let bloodMoon=wave>0&&wave%10===0,titan=kind==='titan',large=kind==='brute'||titan,profile=siegeInfectedProfiles[kind]||siegeInfectedProfiles.walker,hp=profile.hp*(bloodMoon?1.5:1),speed=profile.speed*(bloodMoon?1.3:1),a=Math.random()*Math.PI*2,r=Math.min(zombieLevel.w,zombieLevel.h)*.47;enemies.push({x:clamp(factory.x+Math.cos(a)*r,55,zombieLevel.w-55),y:clamp(factory.y+Math.sin(a)*r,55,zombieLevel.h-55),type:titan?'titan':large?'brute':'zombie',zombieKind:kind,zombie:true,large,titan,hp,maxHp:hp,r:titan?48:large?30:16,speed,rate:1,damage:titan?700:large?350:60,range:0,detect:0,fire:0,alert:-999,dead:false,hit:0,bloodMoon})}
 function startZombieWave(){wave++;let count=18+wave*6,bloodMoon=wave%10===0;for(let i=0;i<count;i++)spawnZombie(wave>=8&&i%24===0?'titan':wave>3&&i%10===0?'brute':wave>2&&i%7===0?'runner':'walker');message(bloodMoon?`血月第 ${wave} 波：速度 +30%，生命 +50%`:`第 ${wave} 波尸潮来袭：${count} 只`)}
 function upgradeDefense(){let line=defenseLines.find(d=>d.level<2);if(!line&&defenseLines.length<9){defenseLines.push({radius:240+defenseLines.length*100,level:0,hp:300,max:300,build:0,id:defenseLines.length});message(`新增第 ${defenseLines.length} 层战壕防线`);return}if(!line)return;line.level++;line.max=line.level===1?650:1350;line.hp=line.max;message(line.level===1?'工程兵升级铁丝网':'工程兵升级城墙')}
 function fillZombieVehicleCrew(vehicle){for(let i=0;i<vehicle.capacity;i++){let crew=createAlly('rifle');crew.x=vehicle.x;crew.y=vehicle.y;crew.inVehicle=vehicle;crew.summonedVehicleCrew=true;vehicle.crew.push(crew);allies.push(crew)}return vehicle}
@@ -588,21 +610,22 @@ function updateApcSideGuns(v,dt){if(v.type!=='apc'||v.trainingTarget)return;let 
 function enemyDetectionRange(source){if(!enemyVehicles.includes(source))return finite(source.detect,650);let base=source.type==='hstv'?1150:source.type==='m1'||source.type==='t90m'?1050:source.type==='bmpt'?950:source.type==='apc'?850:700;return base*finite(source.moduleModifiers?.detection,1)}
 function chooseEnemyTarget(source){let now=performance.now(),range=enemyDetectionRange(source),all=[...(player.inVehicle?[]:[player]),...allies.filter(a=>!a.dead&&!a.inVehicle),...vehicles.filter(v=>!v.dead&&(player.inVehicle===v||v.crew.some(a=>!a.dead)))],spotted=all.filter(t=>{let d=dist(source,t);return d<=range&&(hasLineOfSight(source,t)||d<range*.28)}),score=t=>{let weight=t===player ? .82 : vehicles.includes(t) ? (t.main||t.type==='bmpt' ? .72 : .88) : t.type==='engineer' ? .84 : 1;if(source.targetChoice===t)weight*=.9;return dist(source,t)*weight};if(spotted.length){let target=spotted.sort((a,b)=>score(a)-score(b))[0];source.targetChoice=target;source.targetMemoryUntil=now+4500;return target}let remembered=source.targetChoice;if(remembered&&!remembered.dead&&now<finite(source.targetMemoryUntil,0)&&dist(source,remembered)<range*1.35)return remembered;source.targetChoice=null;return null}
 function updateVehicles(dt){for(const v of [...vehicles,...enemyVehicles]){if(v.dead)continue;let moved=Math.hypot(v.x-(v.prevX??v.x),v.y-(v.prevY??v.y))>.2;v.stationary=moved?0:v.stationary+dt;v.prevX=v.x;v.prevY=v.y;v.lastDamage=Math.max(0,v.lastDamage-dt);let crewCount=vehicleCrewCount(v),moduleModifiers=VehicleModuleSystem.update(v,dt,crewCount);if(v.baseReload)v.reload*=moduleModifiers.reload;if(v.stationary>=2&&v.lastDamage<=0&&crewCount>0&&v.hp<v.max){v.hp=Math.min(v.max,v.hp+(2+crewCount*2.4)*dt);if(v.disabled&&v.hp>=v.max*.2){v.disabled=false;message('载具维修完成，恢复机动')}}if(player.inVehicle===v)boardNearbyAllies(v);updateApcSideGuns(v,dt);if(!v.enemy)continue;if(crewCount<=0){v.disabled=true;continue}let target=chooseEnemyTarget(v);if(!target)continue;let d=dist(v,target),ang=Math.atan2(target.y-v.y,target.x-v.x);v.turret=ang;v.fire-=dt;v.coaxFire-=dt;v.aaFire-=dt;if((d>vehiclePreferredRange(v)||!hasLineOfSight(v,target))&&!v.disabled){v.angle=ang;smartMove(v,ang,v.move*.46,dt,v.r,v,target)}fireAiVehicleWeapons(v,target)}}
-function fireInfantryWeapon(angle){let w=player.weapon;
+function fireInfantryWeapon(angle){if(previewBattle?.expedition&&ExpeditionActionMotion.active(player))return;let w=player.weapon;
  if(previewBattle?.expedition&&w>=6){useExpeditionEquipment(angle);return}if(player.reload>0||player.fire>0||player.ammo[w]<=0)return;if(w===0){shoot(player,angle,12);player.fire=.125}else if(w===1){for(let i=0;i<8;i++)shoot(player,angle,8,660,rnd(-.26,.26));player.fire=.83}else if(w===2){shoot(player,angle,10,720,rnd(-.075,.075));player.fire=.075}else if(w===3){shoot(player,angle,58,1150,rnd(-.009,.009));bullets[bullets.length-1].sniperRound=true;player.fire=1.35}else if(w===4){shoot(player,angle,105,300,rnd(-.018,.018));configureShell(bullets[bullets.length-1],'heat',105,42,2.5).visualKind='rocket';player.fire=1}else{shoot(player,angle,68,350,rnd(-.012,.012));let missile=bullets[bullets.length-1],target=enemyVehicles.filter(v=>!v.dead&&canLockMissile(player,v)).sort((a,b)=>dist(a,player)-dist(b,player))[0];configureShell(missile,'heat',68,30,2.8).visualKind='missile';if(target){missile.homing=true;missile.target=target;missile.turnRate=2.8;missile.missile='stinger'}else message('导弹无法锁定正面 T-90M');player.fire=1}player.ammo[w]--}
 function currentWeaponSpec(i){
  return player?.expeditionEquipment&&i>=6?ExpeditionEquipment.entries[i]:weaponSpecs[i];
 }
 function useExpeditionEquipment(angle){
  const item=ExpeditionEquipment.entries[player.weapon];
- if(!item||player.reload>0||player.fire>0)return;
+ if(!item||player.reload>0||player.fire>0||ExpeditionActionMotion.active(player))return;
  if(item.kind==='throw'){if(player.grenades>0){grenade();player.fire=.6}return}
  if(item.kind==='melee'){
-   const target=enemies.filter(e=>!e.dead&&dist(e,player)<(item.id==='axe'?54:42)&&
-     angleDiff(Math.atan2(e.y-player.y,e.x-player.x),angle)<.68&&hasLineOfSight(player,e))
-     .sort((a,b)=>dist(a,player)-dist(b,player))[0];
-   if(target)damageEnemy(target,item.power);
-   player.fire=item.delay;
+   if(player.inVehicle)return;
+   const actor=player;
+   ExpeditionActionMotion.begin(actor,item.id==='axe'?'heavy':'light',{
+     angle,valid:()=>player===actor&&actor.weapon===item.index&&previewBattle?.expedition,
+     contact:()=>resolveExpeditionMelee(item,angle)
+   });
    return;
  }
  if(item.kind==='arcade'&&player.ammo[item.index]>0){
@@ -610,6 +633,12 @@ function useExpeditionEquipment(angle){
    player.ammo[item.index]--;
    player.fire=item.delay;
  }
+}
+function resolveExpeditionMelee(item,angle){
+ const target=enemies.filter(e=>!e.dead&&dist(e,player)<(item.id==='axe'?54:42)&&
+     angleDiff(Math.atan2(e.y-player.y,e.x-player.x),angle)<.68&&hasLineOfSight(player,e))
+     .sort((a,b)=>dist(a,player)-dist(b,player))[0];
+ if(target)damageEnemy(target,item.power);
 }
 let expeditionKitDialog;
 function openExpeditionKit(){
@@ -647,9 +676,19 @@ function previewSteeringDelta(target,heading){return Math.atan2(Math.sin(target-
 function stepPlayerGroundDrive(v,dx,dy,dt){
   if(v.disabled||(!dx&&!dy)){v.driverYaw=0;return}
   const p=v.type==='m1'||v.type==='t90m'||v.type==='bmpt'?driverTurnProfiles.heavy:
-    v.type==='apc'||v.type==='hstv'?driverTurnProfiles.medium:driverTurnProfiles.light;
+    v.type==='apc'||v.type==='hstv'||v.type==='civil-humvee'?driverTurnProfiles.medium:driverTurnProfiles.light;
   const target=Math.atan2(dy,dx), total=Math.max(0,Math.min(.04,dt));
   if(!total)return;
+  // With the nose against a wall the corners cannot sweep through a U-turn.
+  // Reverse along the current hull and re-use the usual swept movement checks.
+  const roaming=previewBattle?.expedition&&v.footprint;
+  const alignment0=Math.cos(target-v.angle);
+  if(roaming&&alignment0<-.93){
+    v.driverYaw=0;
+    const reverse=-v.move*total*.58;
+    move(v,Math.cos(v.angle)*reverse,Math.sin(v.angle)*reverse,v.r,v);
+    return
+  }
   let heading=v.angle,rate=v.driverYaw||0,travel=0,left=total;
   while(left>1e-7){
     const step=Math.min(1/120,left), error=previewSteeringDelta(target,heading), sign=Math.sign(error);
@@ -668,15 +707,25 @@ function stepPlayerGroundDrive(v,dx,dy,dt){
   }
   v.driverYaw=rate;
   v.angle=previewSteeringDelta(heading,0);
-  move(v,Math.cos(v.angle)*travel,Math.sin(v.angle)*travel,v.r,v,true)
+  const beforeX=v.x,beforeY=v.y;
+  move(v,Math.cos(v.angle)*travel,Math.sin(v.angle)*travel,v.r,v,true);
+  // A constrained corner can still roll in the requested direction at low speed.
+  if(roaming&&v.x===beforeX&&v.y===beforeY&&Math.abs(previewSteeringDelta(heading,v.angle))>1e-4){
+    const dot=Math.cos(target-v.angle);
+    if(Math.abs(dot)>.45){
+      const creep=v.move*total*.35*dot;
+      move(v,Math.cos(v.angle)*creep,Math.sin(v.angle)*creep,v.r,v);
+    }
+  }
 }
-function update(dt){if(scene!=='play'||expeditionKitDialog?.open)return;updatePlayerJump(dt);let L=activeLevel(), target=inputWorld(),actor=player.inVehicle||player;let dx=0,dy=0;if(keys.w)dy--;if(keys.s)dy++;if(keys.a)dx--;if(keys.d)dx++;if(player.inVehicle){let v=player.inVehicle;if(!v.airborne){let steerX=Number(!!(keys.d||keys.arrowright))-Number(!!(keys.a||keys.arrowleft)),steerY=Number(!!(keys.s||keys.arrowdown))-Number(!!(keys.w||keys.arrowup));stepPlayerGroundDrive(v,steerX,steerY,dt)}else if(dx||dy){let a=Math.atan2(dy,dx);v.angle=a;move(v,Math.cos(a)*v.move*dt,Math.sin(a)*v.move*dt,v.r,v)}const turretX=target.x-v.x,turretY=target.y-v.y;if(turretX*turretX+turretY*turretY>144)v.turret=Math.atan2(turretY,turretX);player.angle=v.turret;player.x=v.x;player.y=v.y;v.fire-=dt;v.coaxFire-=dt;v.aaFire-=dt;v.heat=Math.max(0,v.heat-dt*.32);if(v.openTop){player.fire-=dt;tickReload(dt)}if(v.autoGun){let near=enemies.filter(e=>!e.dead&&dist(e,v)<410).sort((a,b)=>dist(a,v)-dist(b,v))[0];if(near){v.aaTurret=Math.atan2(near.y-v.y,near.x-v.x);if(v.aaFire<=0){shoot(v,v.aaTurret,11,850,rnd(-.045,.045));v.aaFire=.12}}}if(mouse.down){if(v.openTop)fireInfantryWeapon(v.turret);else if(v.main){if(v.coaxFire<=0){shoot(v,v.turret,v.coax,850,rnd(-.025,.025));v.coaxFire=.09}if(v.fire<=0){shoot(v,v.turret,v.main,v.shellSpeed);v.fire=v.reload;configureShell(bullets[bullets.length-1],v.ammoType,v.main,v.blast,v.type==='m1'?2.05:1.45)}}else if(v.heat<1&&v.fire<=0){shoot(v,v.turret,v.gun,880,rnd(-.04,.04));v.fire=.085;v.heat+=.034}}}else{if(dx||dy){let z=Math.hypot(dx,dy);move(player,dx/z*210*dt,dy/z*210*dt,player.r);player.walk+=dt*10}
+function update(dt){if(scene!=='play'||expeditionKitDialog?.open)return;updatePlayerJump(dt);if(previewBattle?.expedition&&player.inVehicle)ExpeditionActionMotion.cancel(player);let L=activeLevel(), target=inputWorld(),actor=player.inVehicle||player;let dx=0,dy=0;if(keys.w)dy--;if(keys.s)dy++;if(keys.a)dx--;if(keys.d)dx++;if(player.inVehicle){let v=player.inVehicle;if(!v.airborne){let steerX=Number(!!(keys.d||keys.arrowright))-Number(!!(keys.a||keys.arrowleft)),steerY=Number(!!(keys.s||keys.arrowdown))-Number(!!(keys.w||keys.arrowup));stepPlayerGroundDrive(v,steerX,steerY,dt)}else if(dx||dy){let a=Math.atan2(dy,dx);v.angle=a;move(v,Math.cos(a)*v.move*dt,Math.sin(a)*v.move*dt,v.r,v)}const turretX=target.x-v.x,turretY=target.y-v.y;if(turretX*turretX+turretY*turretY>144)v.turret=Math.atan2(turretY,turretX);player.angle=v.turret;player.x=v.x;player.y=v.y;v.fire-=dt;v.coaxFire-=dt;v.aaFire-=dt;v.heat=Math.max(0,v.heat-dt*.32);if(v.openTop){player.fire-=dt;tickReload(dt)}if(v.autoGun){let near=enemies.filter(e=>!e.dead&&dist(e,v)<410).sort((a,b)=>dist(a,v)-dist(b,v))[0];if(near){v.aaTurret=Math.atan2(near.y-v.y,near.x-v.x);if(v.aaFire<=0){shoot(v,v.aaTurret,11,850,rnd(-.045,.045));v.aaFire=.12}}}if(mouse.down){if(v.openTop)fireInfantryWeapon(v.turret);else if(v.main){if(v.coaxFire<=0){shoot(v,v.turret,v.coax,850,rnd(-.025,.025));v.coaxFire=.09}if(v.fire<=0){shoot(v,v.turret,v.main,v.shellSpeed);v.fire=v.reload;configureShell(bullets[bullets.length-1],v.ammoType,v.main,v.blast,v.type==='m1'?2.05:1.45)}}else if(v.heat<1&&v.fire<=0){shoot(v,v.turret,v.gun,880,rnd(-.04,.04));v.fire=.085;v.heat+=.034}}}else{if(dx||dy){let z=Math.hypot(dx,dy);move(player,dx/z*210*dt,dy/z*210*dt,player.r);player.walk+=dt*10}
 // 朝向：鼠标不动时相机跟着玩家走，inputWorld() 会落到玩家脚下，atan2 在零点附近乱跳。
 // 距离过近时保持上一帧朝向；远征在鼠标静止时改用移动方向，避免边走边转。
 const aimX=target.x-player.x,aimY=target.y-player.y;
 if(previewBattle?.nav?.open){/* 全图打开时冻结朝向：拖拽平移与滚轮缩放都不会带动角色转身。 */}
 else if(previewBattle?.expedition&&!mouseActive()){if(dx||dy)player.angle=Math.atan2(dy,dx)}
 else if(aimX*aimX+aimY*aimY>144)player.angle=Math.atan2(aimY,aimX);
+if(previewBattle?.expedition)ExpeditionActionMotion.advance(player,dt);
 player.fire-=dt;tickReload(dt);if(mouse.down)fireInfantryWeapon(player.angle)}if((!player.inVehicle||player.inVehicle.openTop)&&player.ammo[player.weapon]<=0&&player.reserve[player.weapon]>0&&player.reload<=0)reload();
   for(const b of bullets)if(b.homing)guideMissile(b,dt);
 collectPickups();player.flash=Math.max(0,player.flash-dt);for(const b of bullets){if(usesSampleRules()){stepPreviewProjectile(b,dt,L);continue}b.prevX=b.x;b.prevY=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(b.blast&&b.life<.8){detonateShell(b);continue}for(const c of covers)if(c.hp>0&&sweptCircleHit(b.prevX,b.prevY,b.x,b.y,c.x,c.y,c.r)){if(b.penetration){b.hitCovers??=new Set();if(!b.hitCovers.has(c)){b.hitCovers.add(c);b.pierce-=c.type==='building'||c.type==='wall'?3:1;damageBuildingCover(c,BuildingDamage.shotDamage(c,b),b);if(b.pierce<=0)b.life=0}}else{damageBuildingCover(c,BuildingDamage.shotDamage(c,b),b);if(b.shell)detonateShell(b,c);else b.life=0}if(b.life<=0)break}if(b.life<=0)continue;if(b.from==='p'){for(const e of enemies)if(!e.dead&&sweptCircleHit(b.prevX,b.prevY,b.x,b.y,e.x,e.y,e.r+b.r)){b.hitTargets??=new Set();if(b.hitTargets.has(e))continue;b.hitTargets.add(e);damageEnemy(e,b.damage*(e.type==='turret'?(b.vehicleMult||1):1),InfantryDeath.projectile(b));if(punchThrough(b,e))break;if(b.penetration){b.pierce--;if(b.pierce<=0)b.life=0}else if(b.shell)detonateShell(b);else b.life=0;break}}else for(const a of allies)if(!a.dead&&!a.inVehicle&&sweptCircleHit(b.prevX,b.prevY,b.x,b.y,a.x,a.y,a.r+b.r)){if(b.hitTargets?.has(a))continue;(b.hitTargets??=new Set()).add(a);damageAlly(a,b.damage,InfantryDeath.projectile(b));if(!punchThrough(b,a))b.life=0;break}}
@@ -891,6 +940,7 @@ function interact(){
   let nearest=nearestBoardableVehicle();
   if(nearest){
     if(nearest.crew.length>=nearest.capacity){let a=nearest.crew.pop();a.inVehicle=null;a.x=nearest.x+nearest.r+22;a.y=nearest.y+18;message('一名 AI 乘员让出驾驶席')}
+    if(previewBattle?.expedition)ExpeditionActionMotion.cancel(player);
     player.inVehicle=nearest;nearest.driverYaw=0;boardNearbyAllies(nearest);
     message(`已进入载具 · 乘员 ${1+nearest.crew.length}/${nearest.capacity}`);
     return;
@@ -3690,7 +3740,8 @@ function recoverPreviewPosition(actor,ignore){
 }
 
 function leaveVehicle(v){
-  const sample=usesSampleRules(),level=activeLevel();
+  const sample=usesSampleRules(),baseLevel=activeLevel();
+  const level=previewBattle?.expedition&&baseLevel.streaming?{...baseLevel,x0:v.x-300,y0:v.y-300,w:v.x+300,h:v.y+300}:baseLevel;
   const collisionBody=entity=>BattleCollision.shape(sample?entity:{x:entity.x,y:entity.y,r:entity.r});
   const body=collisionBody(v);
   const obstacles=[
@@ -3747,7 +3798,7 @@ function stepPreviewProjectile(b,dt,level){
   b.y+=b.vy*elapsed;
   if(elapsed>0)advancePreviewProjectile(b);
   if(b.life<=0)return;
-  if(b.x<=0||b.y<=0||b.x>=level.w||b.y>=level.h){
+  if(!previewBattle?.expedition&&(b.x<=0||b.y<=0||b.x>=level.w||b.y>=level.h)){
     b.life=0;
     b.detonated=true;
     return
@@ -3769,7 +3820,8 @@ function advancePreviewProjectile(b){
   for(const cover of covers)add(cover,'cover');
   if(b.from==='p'){
     for(const unit of enemies)add(unit,'unit');
-    for(const v of enemyVehicles)add(v,'vehicle')
+    for(const v of enemyVehicles)add(v,'vehicle');
+    if(previewBattle?.expedition)for(const v of vehicles)if(v!==player.inVehicle)add(v,'vehicle');
   }else{
     for(const unit of allies)add(unit,'unit');
     for(const v of vehicles)add(v,'vehicle');
@@ -4123,7 +4175,35 @@ async function launchExpedition(showStatus){
     trailShelterAvailable: !!library.assets['expedition-trail-shelter'],
     greenhouseAvailable: !!library.assets['expedition-community-greenhouse'],
           orchardYardAvailable: Object.fromEntries(['expedition-yard-service-truck','expedition-orchard-tree'].map(name=>[name,!!library.assets[name]])),
-    player,message,
+    player,message, vehicles:()=>vehicles, openHome:openHomePanel, openBunker:()=>openHomePanel(true),
+    canBuild:level=>previewBattle?.render?.homeReady(level),
+    encounterVisible:(a,b)=>!covers.some(c=>c.hp>0&&!c.npc&&c.stream!==a.id&&c.stream!==b.id&&BattleCollision.segmentContact(a,b,BattleCollision.shape(c),0)<.998),
+    encounterImpact:(a,b)=>effects.push({type:'projectileImpact',x:b.x,y:b.y,t:.20,
+      angle:Math.atan2(b.y-a.y,b.x-a.x),surface:'earth'}),
+    neutralHit:(npc,gear)=>{
+      if(player.hp<=0||player.inVehicle||playerAirborne())return false;
+      if(covers.some(c=>c.hp>0&&!c.npc&&c.stream!==npc.id&&BattleCollision.segmentContact(npc,player,BattleCollision.shape(c),0)<.998))return false;
+      damagePlayer(gear==='axe'?7:gear==='bow'?5:6);return true;
+    },
+    infectedTarget:()=>{
+      if(player.hp<=0)return null;
+      const v=player.inVehicle;
+      if(v&&!v.dead){
+        if(CampaignPreviewMap.isAirborne(v,player))return null;
+        return {x:v.x,y:v.y,radius:v.r||0,vehicle:v};
+      }
+      if(v||playerAirborne())return null;
+      return {x:player.x,y:player.y,radius:player.r||0,vehicle:null};
+    },
+    infectedContact:(npc,target)=>!covers.some(c=>c.hp>0&&!c.npc&&c.stream!==npc.id&&BattleCollision.segmentContact(npc,target,BattleCollision.shape(c),0)<.998),
+    infectedAttack:(npc,target)=>{
+      if(player.hp<=0||target.vehicle!==player.inVehicle||target.vehicle?.dead)return false;
+      if(target.vehicle&&CampaignPreviewMap.isAirborne(target.vehicle,player))return false;
+      const current=target.vehicle||player;
+      if(Math.hypot(npc.x-current.x,npc.y-current.y)>24+target.radius)return false;
+      damagePlayer(8);
+      return true;
+    },
     setCovers:list=>{covers=list},
     setPickups:list=>{pickups=list},
     refresh:()=>{},
@@ -4144,7 +4224,7 @@ async function launchExpedition(showStatus){
     chunks:()=>previewBattle?.render?.streamChunks?.()||[],
     visited:()=>previewBattle?.render?.streamVisited?.()||[],
     covers:()=>previewBattle?.render?.streamCovers?.()||[],
-    vehicles:()=>vehicles.map(v=>({type:v.type,site:v.siteId,x:Math.round(v.x),y:Math.round(v.y),angle:+v.angle.toFixed(2),r:v.r,hp:v.hp,dead:v.dead,inVehicle:v===player.inVehicle})),
+    vehicles:()=>vehicles.map(v=>({type:v.type,site:v.siteId,footprint:v.footprint&&{...v.footprint},x:Math.round(v.x),y:Math.round(v.y),angle:+v.angle.toFixed(2),r:v.r,hp:v.hp,dead:v.dead,inVehicle:v===player.inVehicle})),
     clearAt:(actor,x,y,angle)=>previewPositionClear(actor,actor.r,null,x,y,angle===undefined?actor.angle:angle),
     coverCount:()=>covers.length,
     npcs:()=>ExpeditionMode.npcs(),
@@ -4154,6 +4234,27 @@ async function launchExpedition(showStatus){
   startedAt=last=performance.now();
   setPreviewPaused(false,last);
   message('自由远征 · 从基地出发，沿路标前往村镇与河岸栈桥');
+}
+
+function openHomePanel(down=false){
+  if(scene!=='play'||!previewBattle?.expedition||!ExpeditionMode.canManage()||
+    previewBattle.nav.open||document.querySelector('dialog[open]'))return false;
+  clearHeldInput();
+  setPreviewPaused(true);
+  scene='home';
+  const resume=()=>{
+    clearHeldInput();
+    scene='play';last=performance.now();
+    setPreviewPaused(false,last);
+    scheduleGameLoop();
+  };
+  const enter=()=>{
+    try{ExpeditionBunker.open(ExpeditionMode,vehicles,resume)}
+    catch(err){resume();message('地堡加载失败，已返回地面');console.error(err)}
+  };
+  if(down)enter();
+  else ExpeditionBaseView.open(ExpeditionMode,vehicles,resume,'建设',enter);
+  return true;
 }
 
 function prepareExpedition(){
@@ -4168,7 +4269,7 @@ function prepareExpedition(){
     facts:[['路线','基地 → 村镇 → 河岸栈桥 → 返回基地'],['外围','农村 / 城市 / 工厂 / 军事基地 / 荒野区 / 感染区 · 12 处物资箱'],['入库','回收终端按 F 入库'],['存档','独立远征存档，不影响一期']],
     groups:[],
     controls:[['W A S D','移动'],['空格','跳跃（可越过矮石块 / 倒木）'],['F','交互 / 入库 / 砍树'],['T','全图 · 实时跟踪'],['N','显示 / 隐藏小地图'],['Esc','关闭全图 / 暂停']],
-    tips:['背包里的物资要带回基地，在回收终端按 F 入库才算数。','外围六地区各占 3×3 区块，六类地貌连成一片；地图只显示走过的地方。','工作台用 2 废料制作修理包；修好栈桥可直达东岸，否则走南侧绕行道。','远征独立存档，与战役进度互不影响。'],
+    tips:['背包里的物资要带回基地，在回收终端按 F 入库才算数。','外围六个地区范围各异，地图只显示走过的地方。','工作台用 2 废料制作修理包；修好栈桥可直达东岸，否则走南侧绕行道。','远征独立存档，与战役进度互不影响。'],
     map:{kind:'campaign',width:layout.level.w,height:layout.level.h,entry:layout.entry,goal:layout.exit,
       landmarks:[layout.checkpoint,layout.compound,layout.southYard],route:layout.road,alternateRoute:layout.bypass,
       caption:'黄色主路 · 棕色南绕行道'}
@@ -4227,8 +4328,22 @@ function setPreviewPaused(paused,now=performance.now()){
   }
 }
 
+function finishExpeditionDefeat(){
+  const saved=ExpeditionMode.settleDefeat();
+  const s=ExpeditionMode.snapshot();
+  const note=s.lastFailure?.lostId?'遗落 1 件未入库物资，可返回原处拾取。':'背包为空，未损失物资。';
+  showBattleResult({
+    mode:'自由远征',win:false,title:saved?'远征遇险 · 已撤回基地':'撤回基地 · 存档写入失败',
+    eyebrow:saved?'EXPEDITION RETURN':'SAVE FAILED',
+    stats:[['仓库',s.stored+' 件'],['背包',s.carried+' 件'],['废料',String(s.scrap)]],
+    note:saved?note+' 已入库物资和设施保留。':'结算尚未保存。请重试，返回首页将尝试保存后退出。',
+    actionLabel:saved?'从基地再出发':'重试保存',action:saved?prepareExpedition:finishExpeditionDefeat
+  });
+}
+
 function finishPreview(win){
   setPreviewPaused(true);
+  if(previewBattle.expedition&&!win&&player.hp<=0){finishExpeditionDefeat();return}
   const elapsed=Math.max(0,Math.floor(previewElapsed()/1000));
   showBattleResult({
     mode:training?'3D 训练场':'3D 战役样板',win,title:training?'训练结束':win?'边境哨站 · 撤离成功':'边境哨站 · 任务失败',
@@ -4247,6 +4362,11 @@ addEventListener('keydown',event=>{
     const consume=()=>{event.preventDefault();event.stopImmediatePropagation()};
     if((code==='KeyT'||nav.open&&code==='Escape')&&!document.querySelector('dialog[open]')){
       consume();if(!repeat){nav.open=code==='Escape'?false:!nav.open;nav.drag=null;clearHeldInput()}return;
+    }
+    if((code==='KeyB'||code==='KeyH')&&!nav.open&&!document.querySelector('dialog[open]')){
+      consume();
+      if(!repeat&&!openHomePanel(code==='KeyH'))message('请步行到基地前院升降井旁');
+      return;
     }
     if(code==='KeyN'&&!nav.open&&!document.querySelector('dialog[open]')){
       consume();if(!repeat)nav.hidden=!nav.hidden;return;
@@ -4321,6 +4441,9 @@ function goToDailyHome(){
  location.reload();
 }
 GameHomeScreen.install({
+  catalog:()=>({vehicles:campaignVehicleProfiles,frontlineVehicles:frontlineVehicleDefs,frontlineUnits:frontlineDefs,
+    weapons:ExpeditionEquipment.entries,weaponSpecs,zombies:siegeInfectedProfiles,reinforcements:zombieReinforcements,reinforcementNames}),
+
   campaign:()=>({...campaignSave,total:levels.length}),
   frontline:()=>({maxUnlocked:frontlineMaxUnlocked,total:frontlineCampaigns.length}),
   expedition:prepareExpedition,

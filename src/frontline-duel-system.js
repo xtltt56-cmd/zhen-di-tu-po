@@ -2451,6 +2451,7 @@
   }
 
   global.FrontlineDuelSystem = Object.freeze({
+    catalog: () => Object.entries(unitDefs).map(([id,item])=>({id,name:item.name,kind:item.kind})),
     start,
     stop,
     restart,

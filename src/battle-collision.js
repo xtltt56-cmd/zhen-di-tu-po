@@ -68,7 +68,7 @@
   function insideMap(obstacle, map) {
     const rx=obstacle.w===undefined?obstacle.radius:extent(obstacle,1,0);
     const ry=obstacle.w===undefined?obstacle.radius:extent(obstacle,0,1);
-    return obstacle.x-rx>=0&&obstacle.y-ry>=0&&obstacle.x+rx<=map.w&&obstacle.y+ry<=map.h;
+    return obstacle.x-rx>=(map.x0??0)&&obstacle.y-ry>=(map.y0??0)&&obstacle.x+rx<=map.w&&obstacle.y+ry<=map.h;
   }
 
   function findExitPosition(body,radius,map,obstacles,occupied=[],heading=0){

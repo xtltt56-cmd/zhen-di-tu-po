@@ -12,14 +12,17 @@
   const SAVE_KEY = 'expedition_freeroam_save_v2';
   const BACKUP_KEY = SAVE_KEY + '_backup';
   const SCHEMA = 2;
+  const home = global.ExpeditionBase;
   const DEFAULT_SEED = 20261205;
-  // 内测种子入口：只在显式 ?seed=数字 时覆盖，正常入口仍用默认种子。
+  // 内测种子入口：只为新档指定种子。已有进度始终绑定原世界，包含种子 0。
   let seedQuery = NaN;
   try {
     const rawSeed = new URLSearchParams(global.location?.search || '').get('seed');
-    seedQuery = rawSeed === null ? NaN : Number(rawSeed);
+    seedQuery = /^\d+$/.test(rawSeed) ? Number(rawSeed) : NaN;
   } catch { /* Node 夹具无 URLSearchParams */ }
-  const SEED = Number.isInteger(seedQuery) && seedQuery >= 0 ? seedQuery : DEFAULT_SEED;
+  const validSeed = n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
+  const initialSeed = validSeed(seedQuery) ? seedQuery : DEFAULT_SEED;
+  let worldSeed = initialSeed;
   const GENERATOR_VERSION = global.ExpeditionWorld?.GENERATOR_VERSION || 'expedition-procgen-2.0.0';
   const UNIT = global.SceneScale.worldUnit;
 
@@ -30,7 +33,7 @@
     goal: { x: 2021, y: 760 }, entry: 'base', exit: 'base', theme: '#5d5a42',
     // 二期外围：固定地图只作为基地/村镇/栈桥锚点，越过东、南边界后由
     // expedition-world.js 按种子生成区块。campaign-preview-3d 只读这两个字段。
-    seed: SEED, streaming: true,
+    get seed() { return worldSeed; }, streaming: true,
   };
   const base = { x: 360, y: 760, name: '基地', kind: 'entry' };
   const village = { x: 1250, y: 760, name: '村镇', kind: 'objective' };
@@ -39,7 +42,8 @@
   const depot = { x: 392, y: 704, name: '入库点', kind: 'support' };
   const dismantleBench = { x: 510, y: 820, name: '拆解台', kind: 'support' };
   const road = [base, { x: 800, y: 760 }, village, { x: 1750, y: 760 }, landing];
-  const detour = [{ x: 1900, y: 760 }, { x: 1900, y: 1300 }, { x: 2300, y: 1300 }, farBank];
+  // 绕开村东建筑外缘 x=1885，给半径 14 的玩家和转向误差留出余量。
+  const detour = [{ x: 1915, y: 760 }, { x: 1915, y: 1300 }, { x: 2300, y: 1300 }, farBank];
   const flank = [];
 
   // 河道：x 2000..2042，y 0..1150。只在南端留免费绕行口。
@@ -63,45 +67,58 @@
     if (key in LOW_COVER_HEIGHT) cover.height = LOW_COVER_HEIGHT[key];
   }
   const ORCHARD_YARD = [{"id":"repair-yard-service-truck","asset":"expedition-yard-service-truck","farAsset":"expedition-yard-service-truck-far","x":1686,"y":1141,"angle":0},{"id":"village-orchard-a","asset":"expedition-orchard-tree","farAsset":"expedition-orchard-tree-far","x":1515,"y":1211.5,"angle":0.6},{"id":"village-orchard-b","asset":"expedition-orchard-tree","farAsset":"expedition-orchard-tree-far","x":1480.5,"y":1124.5,"angle":1.1},{"id":"village-orchard-c","asset":"expedition-orchard-tree","farAsset":"expedition-orchard-tree-far","x":1507.5,"y":1040.5,"angle":-0.2}];
+  const neighborhoodHouses=(global.ExpeditionWorld.TOWN_BLOCKS||[]).map(item=>{
+    const info=global.ExpeditionWorld.DISTRICT_PARTS[item.part];
+    return {...item,asset:info.fallback};
+  });
   const props = [
+    ...neighborhoodHouses,
     ...ORCHARD_YARD,
     TRAIL_SHELTER.visual,
     GREENHOUSE.visual,
     // Fixed-core visual landmark only: keep both southern detour tracks unblocked.
     { id: 'river-service-water-tower', asset: 'expedition-water-tower', x: 2140, y: 1350, angle: 0 },
     // ---- 基地
+    { id: 'base-orchard-a', asset: 'expedition-orchard-tree', farAsset: 'expedition-orchard-tree-far', x: 207, y: 657, angle: 0.2, scale: 1.05 },
+    { id: 'base-orchard-b', asset: 'expedition-orchard-tree', farAsset: 'expedition-orchard-tree-far', x: 339, y: 587, angle: 1.4, scale: 0.92 },
+    { id: 'base-orchard-c', asset: 'expedition-orchard-tree', farAsset: 'expedition-orchard-tree-far', x: 514, y: 618, angle: 2, scale: 0.96 },
+    { id: 'base-orchard-d', asset: 'expedition-orchard-tree', farAsset: 'expedition-orchard-tree-far', x: 157, y: 765, angle: -0.9, scale: 1.13 },
+    { id: 'base-orchard-e', asset: 'expedition-orchard-tree', farAsset: 'expedition-orchard-tree-far', x: 589, y: 882, angle: 0.1, scale: 0.83 },
+    { id: 'base-orchard-f', asset: 'expedition-orchard-tree', farAsset: 'expedition-orchard-tree-far', x: 389, y: 926, angle: 2, scale: 0.95 },
     { id: 'base-shell', asset: 'expedition-base', x: 300, y: 690, angle: 0 },
     { id: 'depot-kiosk', asset: 'expedition-kiosk', x: 392, y: 672, angle: 0 },
     { id: 'workbench', asset: 'expedition-workbench', x: 318, y: 806, angle: 0 },
     { id: 'dismantle-bench', asset: 'expedition-workbench', x: 510, y: 820, angle: Math.PI },
-    { id: 'dismantle-board', asset: 'expedition-board', x: 500, y: 793, angle: 0 },
+    { id: 'dismantle-board', asset: 'expedition-board', x: 546, y: 805, angle: 0 },
     { id: 'base-arch', asset: 'expedition-arch', x: 470, y: 760, angle: Math.PI / 2 },
     { id: 'base-board', asset: 'expedition-board', x: 430, y: 716, angle: 0 },
     { id: 'base-police', asset: 'expedition-police-hy3d', x: 236, y: 822, angle: 0.5 },
     { id: 'road-humvee', asset: 'expedition-humvee-hy3d', x: 760, y: 700, angle: Math.PI / 2 },
     { id: 'road-hstvl', asset: 'expedition-hstvl-hy3d', x: 880, y: 700, angle: Math.PI / 2 },// 基地东侧主路北肩（与悍马同列），炮口顺路向东（长轴 6.9m 沿路）
+    { id: 'civil-sedan-base', asset: 'civil-sedan', x: 655, y: 892, angle: Math.PI / 2 },
+    { id: 'civil-humvee-base', asset: 'civil-humvee', x: 795, y: 892, angle: Math.PI / 2 },
     { id: 'base-parking-bay', asset: 'expedition-parking-bay', x: 236, y: 822, angle: 0.5, scale: 1.65 },
-    { id: 'base-patrol', asset: 'expedition-npc-patrol', x: 233, y: 788, angle: 1.2 },
+    { id: 'base-patrol', asset: 'expedition-npc-patrol', x: 161, y: 694, angle: 1.2 },
     // ---- 村镇
-    { id: 'village-command', asset: 'expedition-b03', x: 1170, y: 630, angle: 0, scale: 1.6 },
-    { id: 'village-house', asset: 'expedition-b07', x: 1300, y: 610, angle: 0, scale: 1.4 },
-    { id: 'village-flat', asset: 'expedition-b06', x: 1440, y: 636, angle: 0, scale: 2.0 },
-    { id: 'village-warehouse', asset: 'expedition-b02', x: 1090, y: 838, angle: Math.PI, scale: 2.4 },
+    { id: 'village-command', asset: 'expedition-b03', x: 1210, y: 606, angle: 0, scale: 1.6 },
+    { id: 'village-house', asset: 'expedition-b07', x: 1382, y: 608, angle: 0, scale: 1.4 },
+    { id: 'village-flat', asset: 'expedition-b06', x: 1570, y: 602, angle: 0, scale: 2.0 },
+    { id: 'village-warehouse', asset: 'expedition-b02', x: 1090, y: 1051, angle: Math.PI, scale: 2.4 },
     { id: 'stall', asset: 'expedition-stall', x: 1250, y: 696, angle: 0 },
     { id: 'counter', asset: 'expedition-counter', x: 1326, y: 700, angle: 0 },
     { id: 'village-store', asset: 'expedition-store', x: 1380, y: 820, angle: Math.PI },
-    { id: 'village-shop', asset: 'expedition-cityshop', x: 1520, y: 822, angle: Math.PI },
-    { id: 'village-office', asset: 'expedition-cityoffice', x: 1640, y: 836, angle: Math.PI },
+    { id: 'village-shop', asset: 'expedition-cityshop', x: 1518, y: 852, angle: Math.PI },
+    { id: 'village-office', asset: 'expedition-cityoffice', x: 1667, y: 861, angle: Math.PI },
     { id: 'village-truck', asset: 'expedition-truck', x: 1150, y: 890, angle: 1.2 },
     { id: 'village-board', asset: 'expedition-board', x: 1206, y: 706, angle: 0 },
     { id: 'village-police', asset: 'expedition-police-hy3d', x: 1492, y: 700, angle: Math.PI / 2 },
     { id: 'village-npc', asset: 'expedition-npc', x: 1290, y: 724, angle: 1.6 },// 站在摊亭前，不占主路路面
     { id: 'village-clerk', asset: 'expedition-npc-clerk', x: 1340, y: 723, angle: -1.6 },// 站在柜台前，不占主路路面
     // ---- 路标
-    { id: 'return-marker-west-shoulder', asset: 'expedition-return-marker', x: 900, y: 795, angle: .16 },
+    { id: 'return-marker-west-shoulder', asset: 'expedition-return-marker', x: 900, y: 819, angle: .16 },
     { id: 'marker-1', asset: 'expedition-marker', x: 620, y: 724, angle: 0 },
-    { id: 'marker-2', asset: 'expedition-marker', x: 1000, y: 724, angle: 0 },
-    { id: 'marker-3', asset: 'expedition-marker', x: 1640, y: 724, angle: 0 },
+    { id: 'marker-2', asset: 'expedition-marker', x: 1000, y: 709, angle: 0 },
+    { id: 'marker-3', asset: 'expedition-marker', x: 1640, y: 709, angle: 0 },
     { id: 'marker-4', asset: 'expedition-marker', x: 1870, y: 1280, angle: 0 },
     { id: 'marker-5', asset: 'expedition-marker', x: 1870, y: 1110, angle: 0 },
     // ---- 河岸
@@ -116,13 +133,14 @@
     { id: 'east-rubble-1', asset: 'expedition-debris-chunk', x: 2111, y: 827, angle: 0.25, scale: 3, lift: -0.06 },
     { id: 'east-rubble-2', asset: 'expedition-debris-chunk', x: 2245, y: 646, angle: -0.7, scale: 3, lift: -0.06 },
     // ---- 东岸（第二趟）
-    { id: 'east-factory', asset: 'expedition-factory', x: 2400, y: 700, angle: 0 },// 厂房整体在绕行道东段东侧，不压路面
-    { id: 'east-warehouse', asset: 'expedition-b02', x: 2420, y: 610, angle: 0, scale: 2.4 },
-    { id: 'east-tower', asset: 'expedition-citytower', x: 2440, y: 830, angle: 0 },
-    { id: 'east-house', asset: 'expedition-b07', x: 2200, y: 1230, angle: 0, scale: 1.4 },
-    { id: 'east-infected-1', asset: 'expedition-infected', x: 2260, y: 770, angle: 2.4 },
-    { id: 'east-infected-2', asset: 'expedition-infected', x: 2380, y: 760, angle: 2.9 },
-    { id: 'east-infected-3', asset: 'expedition-infected', x: 2342, y: 1270, angle: 1.2 },// 站在绕行道东段路肩，不占路面
+    { id: 'east-factory', asset: 'expedition-factory', x: 2411, y: 711, angle: 0 },// 厂房整体在绕行道东段东侧，不压路面
+    { id: 'east-warehouse', asset: 'expedition-b02', x: 2405, y: 540, angle: 0, scale: 2.4 },
+    { id: 'east-tower', asset: 'expedition-citytower', x: 2448, y: 913, angle: 0 },
+    { id: 'east-house', asset: 'expedition-b07', x: 2200, y: 1198, angle: 0, scale: 1.4 },
+    { id: 'east-infected-1', asset: 'expedition-infected', x: 2162, y: 835, angle: 2.4 },
+    { id: 'east-infected-2', asset: 'expedition-infected', x: 2588, y: 821, angle: 2.9 },
+    { id: 'east-bank-resident', asset: 'expedition-npc-resident', x: 2413, y: 1138, angle: 2.4 },
+    { id: 'east-infected-3', asset: 'expedition-infected', x: 2371, y: 1138, angle: 1.2 },// 站在绕行道东段路肩，不占路面
   ];
 
   // 碰撞代理：建筑外壳、设施和河道。桥面单独按修桥状态开关。
@@ -136,6 +154,9 @@
   // 载具类道具不再当静态摆件：3D 层跳过它们的绘制，游戏层按同一坐标生成真正可驾驶的载具。
   // 坦克 / 悍马直接套用战役成熟模型（hstv / humvee-hy3d），警车与卡车用各自模型新增可驾驶类型。
   const VEHICLE_TYPE_BY_ASSET = {
+    apache: 'apache',
+    'civil-sedan': 'civil-sedan',
+    'civil-humvee': 'civil-humvee',
     'expedition-hstvl-hy3d': 'hstv',
     'expedition-humvee-hy3d': 'humvee',
     'expedition-police-hy3d': 'police',
@@ -144,13 +165,13 @@
   };
   function vehicleSites() {
     const list = [];
-    const push = (id, asset, x, y, angle) => {
+    const push = (id, asset, x, y, angle, faction) => {
       const type = VEHICLE_TYPE_BY_ASSET[asset];
       if (type) list.push({ id, type, x, y, angle: angle || 0 });
     };
-    for (const item of props) push(item.id, item.asset, item.x, item.y, item.angle);
+    for (const item of props) push(item.id, item.asset, item.x, item.y, item.angle, item.faction);
     for (const layout of outerData().layouts) {
-      for (const member of layout.members || []) push(member.id, member.asset, member.x, member.y, member.angle);
+      for (const member of layout.members || []) push(member.id, member.asset, member.x, member.y, member.angle, member.faction);
     }
     return list;
   }
@@ -162,49 +183,60 @@
   }
   // footprint 单位是游戏单位，1 m = 15 单位。
   const M = 15;
+  const houseCovers=neighborhoodHouses.map(item=>{
+      const info=global.ExpeditionWorld.DISTRICT_PARTS[item.part];
+      return rect(item.x,item.y,info.w*M,info.d*M,item.angle,{tag:item.id,height:info.h});
+    });
   const covers = [
+    ...houseCovers,
+    rect(207, 657, 0.56 * M, 0.56 * M, 0, { tag: 'base-orchard-a', tree: true }), // 基地树干
+    rect(339, 587, 0.56 * M, 0.56 * M, 0, { tag: 'base-orchard-b', tree: true }), // 基地树干
+    rect(514, 618, 0.56 * M, 0.56 * M, 0, { tag: 'base-orchard-c', tree: true }), // 基地树干
+    rect(157, 765, 0.56 * M, 0.56 * M, 0, { tag: 'base-orchard-d', tree: true }), // 基地树干
+    rect(589, 882, 0.56 * M, 0.56 * M, 0, { tag: 'base-orchard-e', tree: true }), // 基地树干
+    rect(389, 926, 0.56 * M, 0.56 * M, 0, { tag: 'base-orchard-f', tree: true }), // 基地树干
     rect(300, 690, 4.56 * M, 4.42 * M),      // 基地外壳
     rect(392, 672, 1.92 * M, 1.18 * M),      // 回收终端
     rect(318, 806, 1.85 * M, 0.86 * M),      // 工作台
     rect(430, 716, 1.96 * M, 0.38 * M),      // 告示板
     // 巡逻车 / 悍马 / HSTV-L / 警车 / 卡车已改成可驾驶载具，碰撞由载具自身提供，这里不再放静态碰撞盒。
-    rect(1170, 630, 8.0 * M, 6.5 * M),       // 指挥所 B03
-    rect(1300, 610, 7.0 * M, 5.2 * M),       // 破损民居 B07
-    rect(1440, 636, 10.0 * M, 5.4 * M),      // 公寓 B06
-    rect(1090, 838, 12.0 * M, 3.7 * M),      // 仓库 B02
+    rect(1210, 606, 11.4 * M, 8.2 * M, 0, { tag: 'village-command', height: 6.95 }),       // 指挥所 B03
+    rect(1382, 608, 9.1 * M, 6.9 * M, 0, { tag: 'village-house', height: 5.27 }),       // 破损民居 B07
+    rect(1570, 602, 12.8 * M, 7.8 * M, 0, { tag: 'village-flat', height: 8.52 }),      // 公寓 B06
+    rect(1090, 1051, 15.2 * M, 8 * M, 0, { tag: 'village-warehouse', height: 6.65 }),      // 仓库 B02
     rect(1250, 696, 3.24 * M, 2.11 * M),     // 摊亭
     rect(1326, 700, 1.72 * M, 0.81 * M),     // 柜台
     rect(1380, 820, 3.11 * M, 1.71 * M),     // 旧摊棚
-    rect(1520, 822, 4.10 * M, 4.36 * M),     // 临街商铺
-    rect(1640, 836, 4.86 * M, 6.00 * M),     // 办公楼
+    rect(1518, 852, 7.4 * M, 6.5 * M, 0, { tag: 'village-shop', height: 4.9 }),     // 临街商铺
+    rect(1667, 861, 8.1 * M, 7.6 * M, 0, { tag: 'village-office', height: 7.95 }),     // 办公楼
     rect(1206, 706, 1.96 * M, 0.38 * M),     // 村镇告示板
-    rect(2400, 700, 5.51 * M, 3.58 * M),     // 东岸旧厂房（整体在绕行道东段东侧，不压路面）
-    rect(2420, 610, 12.0 * M, 3.7 * M),      // 东岸仓库
-    rect(2440, 830, 7.08 * M, 7.08 * M),     // 塔楼
-    rect(2200, 1230, 7.0 * M, 5.2 * M),      // 南绕民居
+    rect(2411, 711, 16 * M, 10.4 * M, 0, { tag: 'east-factory', height: 8.2 }),     // 东岸旧厂房（整体在绕行道东段东侧，不压路面）
+    rect(2405, 540, 18 * M, 9 * M, 0, { tag: 'east-warehouse', height: 7.2 }),      // 东岸仓库
+    rect(2448, 913, 12.7 * M, 12.7 * M, 0, { tag: 'east-tower', height: 34.8 }),     // 塔楼
+    rect(2200, 1198, 8.4 * M, 6.6 * M, 0, { tag: 'east-house', height: 5.08 }),      // 南绕民居
     // ---- 补齐碰撞：原先这些实体完全没有碰撞盒，人物可以直接穿过去
-    rect(470, 738.1, 0.62 * M, 0.66 * M, Math.PI / 2), // 基地拱门北柱（门洞净宽 2.43m 保持可走）
-    rect(470, 781.9, 0.62 * M, 0.66 * M, Math.PI / 2), // 基地拱门南柱
+    rect(470, 699.85, 0.62 * M, 0.66 * M, Math.PI / 2, { gatePost: true }), // 基地拱门北柱（两柱中心距 8.02m，净宽 7.40m）
+    rect(470, 820.15, 0.62 * M, 0.66 * M, Math.PI / 2, { gatePost: true }), // 基地拱门南柱
     rect(620, 724, 0.80 * M, 0.55 * M),      // 路标 1
-    rect(1000, 724, 0.80 * M, 0.55 * M),     // 路标 2
-    rect(1640, 724, 0.80 * M, 0.55 * M),     // 路标 3
+    rect(1000, 709, 0.80 * M, 0.55 * M),     // 路标 2
+    rect(1640, 709, 0.80 * M, 0.55 * M),     // 路标 3
     rect(1870, 1280, 0.80 * M, 0.55 * M),    // 路标 4（南绕西段，立在路肩不占路面）
     rect(1870, 1110, 0.80 * M, 0.55 * M),    // 路标 5（南绕西段，立在路肩不占路面）
-    rect(900, 795, 1.04 * M, 0.46 * M, 0.16),// 返程路标（南肩，盒体完全在路面外）
+    rect(900, 819, 1.04 * M, 0.46 * M, 0.16),// 返程路标（南肩，盒体完全在路面外）
     rect(2140, 1350, 3.51 * M, 3.22 * M),    // 河岸水塔（碰撞与可见模型一致，南绕走廊仍留 28 单位）
     rect(1515, 1211.5, 0.9 * M, 0.9 * M, 0, { tag: 'village-orchard-a', tree: true }),    // 果园树干 a
     rect(1480.5, 1124.5, 0.9 * M, 0.9 * M, 0, { tag: 'village-orchard-b', tree: true }),  // 果园树干 b
     rect(1507.5, 1040.5, 0.9 * M, 0.9 * M, 0, { tag: 'village-orchard-c', tree: true }),  // 果园树干 c
-    rect(1686, 1141, 2.71 * M, 5.26 * M),    // 果园维修场工程车
-    rect(233, 788, 0.92 * M, 0.36 * M, 1.2, { npc: 'base-patrol' }),  // 基地巡逻兵
+    rect(161, 694, 0.92 * M, 0.36 * M, 1.2, { npc: 'base-patrol' }),  // 基地巡逻兵
     rect(1290, 724, 0.92 * M, 0.36 * M, 1.6, { npc: 'village-npc' }), // 村镇居民（摊亭前，不占主路）
     rect(1340, 723, 0.92 * M, 0.36 * M, -1.6, { npc: 'village-clerk' }),// 村镇店员（柜台前，不占主路）
     // ---- 体检补齐：拆解台、拆解告示板、东岸感染者原先没有碰撞盒，人物可以直接穿过去
     rect(510, 820, 1.85 * M, 0.86 * M, Math.PI),// 拆解台（工作台同款 1.85×0.86m）
-    rect(500, 793, 1.96 * M, 0.38 * M),      // 拆解告示板（南肩，盒体在路面外）
-    rect(2260, 770, 1.00 * M, 0.36 * M, 2.4, { npc: 'east-infected-1' }),// 东岸感染者 1（朝向与模型一致）
-    rect(2380, 760, 1.00 * M, 0.36 * M, 2.9, { npc: 'east-infected-2' }),// 东岸感染者 2（朝向与模型一致）
-    rect(2342, 1270, 1.00 * M, 0.36 * M, 1.2, { npc: 'east-infected-3' }),// 东岸感染者 3（绕行道东段路肩，朝向与模型一致）
+    rect(546, 805, 1.96 * M, 0.38 * M),      // 拆解告示板（南肩，盒体在路面外）
+    rect(2162, 835, 1.00 * M, 0.36 * M, 2.4, { npc: 'east-infected-1' }),// 东岸感染者 1（朝向与模型一致）
+    rect(2588, 821, 1.00 * M, 0.36 * M, 2.9, { npc: 'east-infected-2' }),// 东岸感染者 2（朝向与模型一致）
+    rect(2413, 1138, .92 * M, .4 * M, 2.4, { npc: 'east-bank-resident' }),
+    rect(2371, 1138, 1.00 * M, 0.36 * M, 1.2, { npc: 'east-infected-3' }),// 东岸感染者 3（绕行道东段路肩，朝向与模型一致）
   ];
   // 河道段在桥口精确截断，不留其他可穿过的接缝。
   function riverRect(y0, y1, extra = {}) {
@@ -238,29 +270,39 @@
     const payload = JSON.stringify({ schema: SCHEMA, savedAt: Date.now(), state });
     return JSON.stringify({ payload, checksum: hash(payload) });
   }
+  class UnsupportedWorld extends Error {}
   function decode(raw) {
     const wrapper = JSON.parse(raw);
     if (!wrapper?.payload || hash(wrapper.payload) !== wrapper.checksum) throw new Error('远征存档校验失败');
     const data = JSON.parse(wrapper.payload);
-    if (![1, SCHEMA].includes(data.schema) || !data.state) throw new Error('远征存档结构或版本无效');
+    if (![1, SCHEMA].includes(data.schema)) throw new UnsupportedWorld('不支持此存档版本');
+    if (!data.state || typeof data.state !== 'object' || Array.isArray(data.state)) throw new Error('远征存档结构无效');
+    const { seed, generatorVersion, baseLevel } = data.state;
+    if (baseLevel !== undefined && (!Number.isInteger(baseLevel) || baseLevel<1 || baseLevel>4))
+      throw new UnsupportedWorld('不支持的基地等级');
+    if (seed !== undefined && !validSeed(seed)) throw new UnsupportedWorld('远征种子无效');
+    if (generatorVersion !== undefined && generatorVersion !== GENERATOR_VERSION)
+      throw new UnsupportedWorld('生成器版本不匹配');
     return { schema: data.schema, state: data.state };
   }
   function fresh() {
     return {
-      seed: SEED, generatorVersion: GENERATOR_VERSION,
+      baseLevel: 1, trackedSite: null,
+      seed: initialSeed, generatorVersion: GENERATOR_VERSION,
       position: null, inventory: [],
       trip: 0, stored: 0, scrap: 0, coins: 0, repairKits: 0,
       picked: [], dismantled: [], bridgeRepaired: false, toolTaken: false, shopBought: [],
       explored: [], lastDeposit: null, completedTrips: 0, failedTrips: 0, lastFailure: null,
       visitedRegions: [], visitedBiomes: [],
-      felled: [], treeHp: {},
+      felled: [], treeHp: {}, infectedCivilians: {}, defeatedNpcs: [],
     };
   }
   function normalize(saved) {
     const next = { ...fresh(), ...(saved || {}) };
-    next.seed = Number.isFinite(next.seed) ? next.seed : SEED;
+    if (typeof next.trackedSite !== 'string') next.trackedSite = null;
+    if (saved && saved.seed === undefined) next.seed = DEFAULT_SEED;
     next.generatorVersion = next.generatorVersion || GENERATOR_VERSION;
-    next.inventory = Array.isArray(next.inventory) ? next.inventory.filter(id => typeof id === 'string') : [];
+    next.inventory = Array.isArray(next.inventory) ? [...new Set(next.inventory.filter(id => typeof id === 'string'))] : [];
     next.explored = Array.isArray(next.explored) ? next.explored : [];
     next.picked = Array.isArray(next.picked) ? next.picked : [];
     next.dismantled = Array.isArray(next.dismantled) ? next.dismantled : [];
@@ -272,23 +314,48 @@
     next.treeHp = next.treeHp && typeof next.treeHp === 'object' && !Array.isArray(next.treeHp)
       ? Object.fromEntries(Object.entries(next.treeHp).filter(([id, hp]) => typeof id === 'string' && Number.isInteger(hp) && hp > 0))
       : {};
+    const ambientPrefix = 'ambient:' + (global.ExpeditionWildlife?.RULE_VERSION ?? 1) + ':' + next.generatorVersion + ':' + next.seed + '/';
+    next.defeatedNpcs = Array.isArray(next.defeatedNpcs)
+      ? [...new Set(next.defeatedNpcs.filter(id => typeof id === 'string' && (
+          /^[a-z0-9][a-z0-9-]{0,95}$/.test(id) ||
+          (id.startsWith(ambientPrefix) && /^-?\d+,-?\d+\/\d+$/.test(id.slice(ambientPrefix.length))))))]
+      : [];
+    const conversions = next.infectedCivilians;
+    next.infectedCivilians = conversions && typeof conversions === 'object' && !Array.isArray(conversions)
+      ? Object.fromEntries(Object.entries(conversions).filter(([id, entry]) =>
+          /^[a-z0-9][a-z0-9-]{0,95}$/.test(id) && entry?.seed === next.seed &&
+          [entry.x, entry.y, entry.angle].every(Number.isFinite)))
+      : {};
     if (!next.position || !Number.isFinite(next.position.x) || !Number.isFinite(next.position.y)) next.position = null;
     return next;
   }
   let lastSaveError = '';
   let saveBlocked = false;
   let persistDisabled = false;
+  function selectWorld(seed) {
+    if (worldSeed === seed) return;
+    worldSeed = seed;
+    npcSiteCache = null;
+    vehicleSiteIdCache = null;
+    lastWhere = null;
+  }
   function load() {
     saveBlocked = false;
     let raw = null;
     try {
       raw = localStorage.getItem(SAVE_KEY);
-      if (raw) {
+      if (raw === null && localStorage.getItem(BACKUP_KEY) !== null) throw new Error('缺少主档');
+      if (raw !== null) {
         const decoded = decode(raw);
         lastSaveError = '';
         return normalize(decoded.state);
       }
     } catch (error) {
+      if (error instanceof UnsupportedWorld) {
+        saveBlocked = true;
+        lastSaveError = error.message + '，已暂停写入以保护原档';
+        return fresh();
+      }
       lastSaveError = 'v2 主档损坏：' + error.message;
       try {
         const backup = localStorage.getItem(BACKUP_KEY);
@@ -313,19 +380,19 @@
         return normalize(decoded.state);
       }
     } catch (error) {
-      lastSaveError = 'v1 旧档损坏，已保护原档：' + error.message;
+      saveBlocked = true;
+      lastSaveError = 'v1 旧档不可用，已保护原档：' + error.message;
     }
     return fresh();
   }
   function persistable(state, options = {}) {
-    const inventory = Array.isArray(options.inventory) ? options.inventory : [...carriedIds];
     const position = options.position || (runtime?.player ? {
       x: Number(runtime.player.x.toFixed(2)), y: Number(runtime.player.y.toFixed(2)),
       angle: Number((runtime.player.angle || 0).toFixed(4)),
     } : state.position);
     return {
-      ...state, seed: state.seed || SEED, generatorVersion: state.generatorVersion || GENERATOR_VERSION,
-      position, inventory: [...inventory], explored: [...(state.explored || [])],
+      ...state, seed: state.seed ?? worldSeed, generatorVersion: state.generatorVersion || GENERATOR_VERSION,
+      position, inventory: [...state.inventory], explored: [...(state.explored || [])],
       phase: options.phase || phase,
       ...(runtime?.player?.expeditionEquipment ? {equipment: global.ExpeditionEquipment.save(runtime.player)} : {}),
     };
@@ -333,7 +400,7 @@
   function save(state, options = {}) {
     if (persistDisabled && !options.force) return false;
     if (saveBlocked && !options.force) {
-      lastSaveError = '检测到损坏的 v2 存档，已暂停写入以保护原档';
+      if (!lastSaveError) lastSaveError = '存档不可用，已暂停写入以保护原档';
       return false;
     }
     try {
@@ -344,7 +411,15 @@
       const previous = localStorage.getItem(SAVE_KEY);
       if (previous) {
         let previousValid = false;
-        try { decode(previous); previousValid = true; } catch { /* keep existing backup */ }
+        try {
+          const saved = decode(previous).state;
+          if ((saved.seed ?? DEFAULT_SEED) !== state.seed) throw new UnsupportedWorld('远征世界已切换，请重新加载');
+          if ((saved.baseLevel ?? 1) > state.baseLevel) throw new UnsupportedWorld('基地已升级，请重新加载');
+          previousValid = true;
+        } catch (error) {
+          if (error instanceof UnsupportedWorld) throw error;
+          // 损坏的主档不能覆盖可用备份。
+        }
         if (previousValid) localStorage.setItem(BACKUP_KEY, previous);
       }
       localStorage.setItem(SAVE_KEY, raw);
@@ -358,8 +433,8 @@
 
   // ---------------------------------------------------------------- 运行状态
   let state = null;
-  let carried = 0;
-  const carriedIds = new Set();
+  // 背包顺序决定遇险时掉落哪件。背包很小，直接从同一份有序 ID 列表派生数量和归属。
+  const carriedCount = () => state?.inventory.length ?? 0;
   let phase = 'outbound';
   let exposureMs = 0;
   let lastUpdateAt = null;
@@ -370,29 +445,33 @@
   let lastPersistPos = null;
   // 程序化区块的碰撞体。只参与移动/视线，不绘制固定战役掩体模型。
   let worldCovers = [];
+  let homeBodies = [];
+  function syncHome() {
+    homeBodies = home?.bodies(state.baseLevel) || [];
+  }
 
   function stageSites() {
     return state.trip === 0 ? supplySites : eastSites;
   }
   const collected = (site, saved = state) => saved.picked.includes(site.id) || (saved.dismantled || []).includes(site.id);
   const bankedAll = (list, saved = state) => list.every(site => collected(site, saved));
-  const waiting = (site) => !collected(site) && !carriedIds.has(site.id);
+  const waiting = (site) => !collected(site) && !state.inventory.includes(site.id);
 
   // ------------------------------------------------------------ 外围六类地区
   // 外围物资与交互站来自世界契约的落点表，任何时候都可拾取与互动；
   // 它们不并入 stageSites()，因此不会改变「两趟完成」的旧判定，也不会动旧存档结构。
   const outerCache = { seed: null, layouts: [], sites: [], stations: [] };
   function outerData() {
-    if (outerCache.seed === SEED) return outerCache;
+    if (outerCache.seed === worldSeed) return outerCache;
     const world = global.ExpeditionWorld;
-    const layouts = world?.outerRegionLayouts ? world.outerRegionLayouts(SEED) : [];
+    const layouts = world?.outerRegionLayouts ? world.outerRegionLayouts(worldSeed) : [];
     const sites = [];
     const stations = [];
     for (const layout of layouts) {
       for (const crate of layout.crates) sites.push({ id: crate.id, x: crate.x, y: crate.y, name: crate.name, region: layout.id });
       if (layout.station) stations.push({ id: layout.station.id, x: layout.station.x, y: layout.station.y, region: layout.id, name: layout.name });
     }
-    outerCache.seed = SEED;
+    outerCache.seed = worldSeed;
     outerCache.layouts = layouts;
     outerCache.sites = sites;
     outerCache.stations = stations;
@@ -430,7 +509,7 @@
     const world = global.ExpeditionWorld;
     if (!world) return 'outer';
     const chunk = world.chunkOf(player.x, player.y);
-    const data = world.generateChunk(SEED, chunk.cx, chunk.cy);
+    const data = world.generateChunk(worldSeed, chunk.cx, chunk.cy);
     if (data.infection >= 4) return 'infected';
     if ((chunk.cx * 2 + chunk.cy * 3) % 3 === 0) return 'outpost';
     return data.biome === 'riverbank' ? 'riverbank' : 'wilds';
@@ -439,11 +518,11 @@
   function whereAt(player) {
     const world = global.ExpeditionWorld;
     if (!player || !world?.locate) return null;
-    return world.locate(SEED, player.x, player.y);
+    return world.locate(worldSeed, player.x, player.y);
   }
 
   function fixedCoversNow() {
-    const list = [...covers, ...riverCovers];
+    const list = [...covers, ...riverCovers, ...homeBodies];
     if (trailShelterAvailable) list.push(...TRAIL_SHELTER.covers);
     if (greenhouseAvailable) list.push(...GREENHOUSE.covers);
     for (const item of ORCHARD_YARD) {
@@ -469,12 +548,16 @@
   function setWorldCovers(list) {
     worldCovers = Array.isArray(list) ? list : [];
     worldCoversVersion++;
-    if (runtime) runtime.setCovers(coversNow());
+    if (runtime) {
+      linkNpcCovers();
+      runtime.setCovers(coversNow());
+    }
   }
 
   // ---------------------------------------------------------------- 砍伐
   // 斧头可以砍树：外围自然件与果园树都带可识别的 id，砍倒后写入存档并通知 3D 层。
   const TREE_HP = 3;
+  const TREE_CONTACT_GAP = 24;
   const TREE_TYPES = new Set(['tree', 'low-tree', 'jungle-tree', 'dead-tree']);
   const chopId = cover => cover.stream || cover.tag || '';
   const isTree = cover => {
@@ -485,7 +568,7 @@
   };
   function chopTarget(player) {
     if (!state || !player) return null;
-    let best = null, bestGap = 70;
+    let best = null, bestGap = TREE_CONTACT_GAP;
     for (const cover of coversNow()) {
       if (!isTree(cover) || cover.hp <= 0) continue;
       const gap = Math.hypot(player.x - cover.x, player.y - cover.y) - (cover.r || 0);
@@ -493,12 +576,24 @@
     }
     return best;
   }
-  function chop(player, id) {
-    if (!state || !id) return false;
-    const gear = global.ExpeditionEquipment;
-    const axe = gear ? gear.entries.findIndex(entry => entry.id === 'axe') : -1;
-    // 手上不是斧头时自动切到斧头，砍伐动作要看得见工具。
-    if (axe >= 0 && player?.expeditionEquipment && player.weapon !== axe) gear.set(player, axe);
+  function chop(player,id) {
+    if(!state||!player||player.dead||player.hp<=0||player.inVehicle||player.jumpZ>0||player.reload>0||player.fire>0)return false;
+    const motion=global.ExpeditionActionMotion;
+    if(!motion||motion.active(player))return false;
+    const gear=global.ExpeditionEquipment;
+    const axe=gear?.entries.findIndex(entry=>entry.id==='axe')??-1;
+    const tree=chopTarget(player);
+    if(axe<0||!player.expeditionEquipment||!tree||chopId(tree)!==id)return false;
+    if(player.weapon!==axe)gear.set(player,axe);
+    return motion.begin(player,'chop',{
+      angle:Math.atan2(tree.y-player.y,tree.x-player.x),valid:()=>!!state&&player.weapon===axe,
+      contact:()=>settleChop(player,id)
+    });
+  }
+  function settleChop(player,id) {
+    // 同一棵树必须在接触帧仍可达；离开或其他角色先砍倒时不结算。
+    const tree=coversNow().find(cover=>isTree(cover)&&chopId(cover)===id);
+    if(!state||!tree||tree.hp<=0||Math.hypot(player.x-tree.x,player.y-tree.y)-(tree.r||0)>=TREE_CONTACT_GAP)return false;
     const left = (state.treeHp[id] ?? TREE_HP) - 1;
     if (left > 0) {
       const next = { ...state, treeHp: { ...state.treeHp, [id]: left } };
@@ -559,37 +654,53 @@
     'expedition-npc-clerk': { radius: 30, speed: 17, pause: [2.4, 5.0], clip: 'Run', rate: .45 },
     'expedition-infected': { radius: 85, speed: 14, pause: [.5, 1.8], clip: 'Walk', rate: .9 },
   };
+  const INFECTED_ASSET = 'expedition-infected';
+  const INFECTED_CONTACT = 32;
+  const NPC_ACTIVATION_RADIUS = 360;
+  const INFECTED_FOOTPRINT = { w: M, h: .36 * M };
   const NPC_BODY_RADIUS = 11; // 约 0.73 m，和步兵碰撞半径同量级
   // 核心区主路沿 y=760 贯穿东西：NPC 不往路面上走，免得挡住车队。
   const onCoreRoad = (x, y) => x > 340 && x < 1990 && Math.abs(y - 760) < 24;
   const npcState = new Map();
+  const coreNpcBodies = covers.filter(c => c.npc).map(c => [c, { ...c }]);
+  let defeatedNpcs = new Set();
+  const isNpcDefeated = id => defeatedNpcs.has(id);
   let npcSiteCache = null;
   function npcSites() {
     if (npcSiteCache) return npcSiteCache;
     const list = [];
-    const push = (id, asset, x, y, angle) => {
-      if (NPC_ASSETS.has(asset)) list.push({ id, asset, x, y, angle: angle || 0 });
+    const push = (id, asset, x, y, angle, faction) => {
+      if (NPC_ASSETS.has(asset)) list.push({ id, asset, x, y, angle: angle || 0, faction });
     };
     for (const item of props) push(item.id, item.asset, item.x, item.y, item.angle);
     for (const layout of outerData().layouts) {
-      for (const member of layout.members || []) push(member.id, member.asset, member.x, member.y, member.angle);
+      for (const member of layout.members || []) push(member.id, member.asset, member.x, member.y, member.angle, member.faction);
     }
     npcSiteCache = list;
     return list;
   }
-  function seedNpcs() {
+  function restoreNpcs() {
     npcState.clear();
+    npcCoverLinks.clear();
+    npcCoverVersion = -1;
+    defeatedNpcs = new Set(state.defeatedNpcs);
+    for (const [body, original] of coreNpcBodies) Object.assign(body, original);
     for (const site of npcSites()) {
       const profile = NPC_PROFILE[site.asset];
       if (!profile) continue;
       npcState.set(site.id, {
-        id: site.id, asset: site.asset, profile,
+        id: site.id, asset: site.asset, profile, faction:site.faction,
         homeX: site.x, homeY: site.y, homeAngle: site.angle,
         x: site.x, y: site.y, angle: site.angle,
         targetX: site.x, targetY: site.y, hasTarget: false,
         // 用 id 做种子错开初始等待，避免同一帧所有 NPC 一起起步。
         wait: .4 + ((site.x * 7 + site.y * 13) % 20) / 10, moving: false,
       });
+      const npc = npcState.get(site.id);
+      if (neutralRole(npc) === 'civilian' && Object.hasOwn(state.infectedCivilians, site.id)) {
+        applyInfection(npc, state.infectedCivilians[site.id]);
+      }
+      if (isNpcDefeated(site.id)) Object.assign(npc, { dead: true, hp: 0, reaction: 'down' });
     }
   }
   // 外围 NPC 的碰撞盒由 3D 层按区块生成后整体替换，核心区 NPC 的碰撞盒写死在 covers 里。
@@ -597,7 +708,18 @@
   let npcCoverLinks = new Map();
   let worldCoversVersion = 0;
   let npcCoverVersion = -1;
+  function mountWildNpc(site) {
+    const profile=NPC_PROFILE[site.asset]; if(!profile||npcState.has(site.id)||isNpcDefeated(site.id))return false;
+    npcState.set(site.id,{id:site.id,asset:site.asset,profile,ambientRole:site.role,faction:site.faction,
+      dead:false,homeX:site.x,homeY:site.y,homeAngle:0,x:site.x,y:site.y,angle:0,hasTarget:false,wait:.5,moving:false});
+    npcCoverVersion=-1;
+    return true;
+  }
+  function unmountWildNpc(id) {
+    if(npcState.get(id)?.ambientRole){npcState.delete(id);npcCoverVersion=-1}
+  }
   function linkNpcCovers() {
+    const previous = npcCoverLinks;
     npcCoverLinks = new Map();
     for (const cover of [...covers, ...worldCovers]) {
       const id = cover.npc || cover.stream;
@@ -605,7 +727,24 @@
       if (!npcCoverLinks.has(id)) npcCoverLinks.set(id, []);
       npcCoverLinks.get(id).push(cover);
     }
+    for (const id of previous.keys()) {
+      if (npcCoverLinks.has(id)) continue;
+      const npc = npcState.get(id);
+      if (npc && !npc.dead) Object.assign(npc, {
+        moving: false, hasTarget: false, focusId: null, attackWindup: 0,
+        reaction: null, attackerId: null, alarmed: 0, displayGear: null,
+      });
+    }
     npcCoverVersion = worldCoversVersion;
+    for (const [id, links] of npcCoverLinks) {
+      const npc = npcState.get(id);
+      for (const cover of links) {
+        cover.x = npc.x;
+        cover.y = npc.y;
+        if (npc.converted) syncConvertedCover(cover, npc);
+        if (npc.dead) cover.hp = 0;
+      }
+    }
   }
   function npcBlocked(npc, x, y, solid, player) {
     if (onCoreRoad(x, y)) return true;
@@ -621,19 +760,217 @@
     for (const cover of solid) {
       if (cover.hp <= 0 || cover.npc === npc.id || cover.stream === npc.id) continue;
       // 远处直接跳过，避免每帧对全图碰撞盒做 SAT。
-      if (Math.abs(cover.x - x) > 140 || Math.abs(cover.y - y) > 140) continue;
+      const limit=NPC_BODY_RADIUS+(cover.footprint?Math.hypot(cover.footprint.w,cover.footprint.h)*.5:cover.r);
+      if (Math.abs(cover.x - x) > limit || Math.abs(cover.y - y) > limit) continue;
       if (BC.overlaps(body, BC.shape(cover))) return true;
     }
     return false;
   }
+  // An infected only acquires living people. If they are at the controls, their
+  // current vehicle is its target; parked shells are never scanned as candidates.
+  const neutralRole=n=>n.faction==='ally'?'military-ally':n.faction==='enemy'?'military-enemy':
+    n.asset==='expedition-infected'?'infected':n.ambientRole==='patrol'?'patrol':n.ambientRole==='scavenger'?'scavenger':
+    n.asset==='expedition-npc-clerk'?'shopkeeper':n.asset==='expedition-npc-patrol'?'police':'civilian';
+  function npcRule(n,R) {
+    const role=neutralRole(n);
+    return n.neutralProfile?.role===role?n.neutralProfile:
+      (n.neutralProfile=R.profile(worldSeed>>>0,{id:n.id,role,canDefend:role==='military-ally'||role==='military-enemy'?true:undefined}));
+  }
+  function syncConvertedCover(cover, npc) {
+    cover.footprint = INFECTED_FOOTPRINT;
+    cover.r = Math.max(INFECTED_FOOTPRINT.w, INFECTED_FOOTPRINT.h) / 2;
+    cover.x = npc.x;
+    cover.y = npc.y;
+    cover.angle = npc.angle;
+    cover.hp = npc.dead ? 0 : 999;
+  }
+  function applyInfection(npc, location) {
+    const { x, y, angle } = location;
+    Object.assign(npc, {
+      asset: INFECTED_ASSET, profile: NPC_PROFILE[INFECTED_ASSET], converted: true,
+      x, y, angle, homeX: x, homeY: y, homeAngle: angle,
+      hp: 65, dead: false, moving: false, hasTarget: false, wait: .4,
+      neutralProfile: null, attackerId: null, focusId: null, reaction: null,
+      threat: null, attackWindup: 0, attackWait: 0, neutralCooldown: 0,
+      displayGear: null, alarmed: 0, impact: 0,
+    });
+    for (const cover of npcCoverLinks.get(npc.id) || []) syncConvertedCover(cover, npc);
+  }
+  function activeEncounter(npc, player) {
+    return !!player && player.hp > 0 && npcCoverLinks.has(npc.id) &&
+      Math.hypot(player.x - npc.x, player.y - npc.y) <= NPC_ACTIVATION_RADIUS;
+  }
+  function hurtEncounterNpc(n, amount, sourceId, infecting = false) {
+    if(!n||n.dead||!Number.isFinite(amount)||amount<=0)return false;
+    if (infecting && neutralRole(n) === 'civilian') {
+      const source = npcState.get(sourceId), player = runtime?.player;
+      if (!source || source.dead || neutralRole(source) !== 'infected' ||
+          !activeEncounter(source, player) || !activeEncounter(n, player) ||
+          Math.hypot(source.x - n.x, source.y - n.y) > INFECTED_CONTACT ||
+          !runtime.encounterVisible?.(source, n) || Object.hasOwn(state.infectedCivilians, n.id)) return false;
+      const infection = { seed: worldSeed, sourceId, x: n.x, y: n.y, angle: n.angle };
+      const next = { ...state, infectedCivilians: { ...state.infectedCivilians, [n.id]: infection } };
+      if (!save(next)) { message(lastSaveError); return false; }
+      state = next;
+      applyInfection(n, infection);
+      return true;
+    }
+    const hp = Math.max(0, (n.hp ?? (neutralRole(n) === 'police' ? 90 : 65)) - amount);
+    if (hp === 0) {
+      // 先提交差量，再撤下实体。写入失败时保留原角色及碰撞。
+      const next = { ...state, defeatedNpcs: [...state.defeatedNpcs, n.id] };
+      if (!save(next)) { message(lastSaveError); return false; }
+      state = next;
+      defeatedNpcs.add(n.id);
+    }
+    n.hp = hp;
+    n.alarmed=8;n.attackerId=sourceId;n.hasTarget=false;n.wait=0;n.impact=.24;
+    if(n.hp===0){
+      n.dead=true;n.moving=false;n.reaction='down';n.attackWindup=0;
+      n.focusId=null;n.displayGear=null;
+      for(const cover of npcCoverLinks.get(n.id)||[]) cover.hp=0;
+    }
+    return true;
+  }
+  function noticeCivilianHit(cover,amount) {
+    const n=npcState.get(cover?.npc||cover?.stream);
+    if (!n || !npcCoverLinks.get(n.id)?.includes(cover)) return false;
+    return hurtEncounterNpc(n,amount,'current-player');
+  }
+  function encounterNeighbors() {
+    const bins=new Map(), key=(x,y)=>x+':'+y, size=150;
+    for (const id of npcCoverLinks.keys()) {
+      const n = npcState.get(id);
+      if (!n || n.dead) continue;
+      const k=key(Math.floor(n.x/size),Math.floor(n.y/size));
+      if(!bins.has(k))bins.set(k,[]);
+      bins.get(k).push(n);
+    }
+    return n=>{
+      const x=Math.floor(n.x/size),y=Math.floor(n.y/size),list=[];
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)
+        for(const t of bins.get(key(x+dx,y+dy))||[]) if(t!==n&&!t.dead)list.push(t);
+      return list;
+    };
+  }
+  function stepNeutral(n,dt,player,solid,status,neighbors){
+    const R=global.ExpeditionNeutralNpc;
+    if(!R||!npcCoverLinks.has(n.id))return false;
+    const prev=n.reaction,profile=npcRule(n,R),playerAlive=player&&player.hp>0;
+    n.alarmed=Math.max(0,(n.alarmed||0)-dt);
+    n.impact=Math.max(0,(n.impact||0)-dt);
+    n.neutralCooldown=Math.max(0,(n.neutralCooldown||0)-dt);
+    const sight=(a,b)=>runtime.encounterVisible?.(a,b)??false;
+    const encounters=[];
+    for(const t of neighbors(n)){
+      const gap=Math.hypot(t.x-n.x,t.y-n.y),tp=npcRule(t,R);
+      const retaliation=n.alarmed>0&&n.attackerId===t.id;
+      if(gap>138||R.encounter(profile,tp,retaliation)==='ignore')continue;
+      if(((profile.role==='infected'&&tp.role==='civilian')||(tp.role==='infected'&&profile.role==='civilian'))&&
+        (!activeEncounter(n,player)||!activeEncounter(t,player)))continue;
+      encounters.push({profile:tp,distance:gap,retaliation,visible:sight(n,t)});
+    }
+    const pick=R.pickEncounter(profile,encounters);
+    let target=pick?npcState.get(pick.id):null, decision;
+    if(target){
+      decision={action:pick.action,targetId:target.id,gear:profile.gear};
+    }else{
+      if(profile.role==='infected'){n.focusId=null;n.reaction=null;n.attackWindup=0;return false;}
+      const near=playerAlive&&Math.hypot(player.x-n.x,player.y-n.y)<130&&sight(n,player);
+      decision=R.decide(profile,{playerOnFoot:playerAlive&&!player.inVehicle,playerNearby:near,
+        playerWeaponStatus:status,playerId:'current-player',
+        protectedSite:!!global.ExpeditionWorld?.regionAtPoint?.(n.x,n.y),
+        threat:n.alarmed>0&&n.attackerId==='current-player'&&playerAlive?
+          {id:'current-player',nearby:near,imminent:true}:undefined});
+      if(decision.targetId==='current-player')target=player;
+    }
+    if(n.focusId!==decision.targetId){n.attackWindup=0;n.focusId=decision.targetId;}
+    n.reaction=decision.action;n.displayGear=decision.gear;
+    if(!target){
+      if(prev&&prev!=='idle'){n.hasTarget=false;n.wait=.35}
+      return false;
+    }
+    n.wait=0;n.hasTarget=false;
+    const fleeing=decision.action==='flee';
+    const isDefense=decision.action==='defend'||decision.action==='engage';
+    const gear=decision.gear||(profile.role==='infected'?'infected':'unarmed');
+    const infecting=gear==='infected'&&target!==player&&neutralRole(target)==='civilian';
+    const contact=infecting?(n.attackWindup>0?INFECTED_CONTACT:21)
+      :gear==='axe'||gear==='infected'||gear==='unarmed'?32:78;
+    const moveSpeed=infecting?54:n.profile.speed*(fleeing?2.1:1.55);
+    const dx=target.x-n.x,dy=target.y-n.y,gap=Math.hypot(dx,dy);
+    if(isDefense&&gap<contact){
+      n.angle=Math.atan2(dy,dx);n.moving=false;
+      if(n.neutralCooldown<=0){
+        if(n.attackWindup>0){
+          n.attackWindup-=dt;
+          if(n.attackWindup<=0&&sight(n,target)){
+            const amount=gear==='axe'?11:gear==='infected'?8:gear==='bow'?7:gear==='pistol'?8:5;
+            const landed=target===player?runtime.neutralHit?.(n,gear):hurtEncounterNpc(target,amount,n.id,infecting);
+            if(landed){runtime.encounterImpact?.(n,target);n.neutralCooldown=1.55;}
+          }
+        }else n.attackWindup=infecting?.22:.35;
+      }
+      return true;
+    }
+    n.attackWindup=0;
+    if(gap<1||!(fleeing||isDefense))return true;
+    for(const angle of [0,.65,-.65,1.15,-1.15]){
+      const bearing=Math.atan2(dy,dx)+(fleeing?Math.PI:0)+angle;
+      const x=n.x+Math.cos(bearing)*moveSpeed*dt,y=n.y+Math.sin(bearing)*moveSpeed*dt;
+      if(npcBlocked(n,x,y,solid,player))continue;
+      n.x=x;n.y=y;n.angle=bearing;n.moving=true;return true;
+    }
+    n.moving=false;return true;
+  }
+  function stepInfected(npc, dt, player, solid) {
+    const previous = npc.threat;
+    npc.threat = null;
+    if (!player || player.hp <= 0 || !npcCoverLinks.has(npc.id)) return false;
+    npc.attackWait = Math.max(0, (npc.attackWait || 0) - dt);
+    const target = runtime?.infectedTarget?.() || null;
+    if (!target || !runtime.infectedContact?.(npc, target)) {
+      if (previous) { npc.hasTarget = false; npc.wait = .25; }
+      return false;
+    }
+    const dx = target.x - npc.x, dy = target.y - npc.y;
+    const gap = Math.hypot(dx, dy);
+    if (gap > 180 + target.radius || Math.hypot(npc.x - npc.homeX, npc.y - npc.homeY) > 300) {
+      if (previous) { npc.hasTarget = false; npc.wait = .25; }
+      return false;
+    }
+    npc.threat = target.vehicle ? 'occupied-vehicle' : 'on-foot';
+    npc.hasTarget = false; npc.angle = Math.atan2(dy, dx);
+    if (gap <= 23 + target.radius) {
+      npc.moving = false;
+      if (npc.attackWait <= 0 && runtime.infectedAttack?.(npc, target)) npc.attackWait = 1.1;
+      return true;
+    }
+    const ratio = Math.min(1, 54 * dt / (gap || 1));
+    const nx = npc.x + dx * ratio, ny = npc.y + dy * ratio;
+    const move = (x, y) => !npcBlocked(npc, x, y, solid, null);
+    if (move(nx, ny)) { npc.x = nx; npc.y = ny; npc.moving = true; }
+    else if (move(nx, npc.y)) { npc.x = nx; npc.moving = true; }
+    else if (move(npc.x, ny)) { npc.y = ny; npc.moving = true; }
+    else npc.moving = false;
+    return true;
+  }
   function stepNpcs(dt) {
     if (!state || !(dt > 0)) return;
-    if (!npcState.size) seedNpcs();
+    if (!npcState.size) restoreNpcs();
     if (!npcState.size) return;
     if (npcCoverVersion !== worldCoversVersion) linkNpcCovers();
-    const solid = [...covers, ...worldCovers];
+    const solid = [...covers, ...homeBodies, ...worldCovers];
     const player = runtime?.player || null;
-    for (const npc of npcState.values()) {
+    const weaponStatus=global.ExpeditionNeutralNpc?.weaponStatus(player,global.ExpeditionEquipment?.entries);
+    const neighbors=encounterNeighbors();
+    for (const id of npcCoverLinks.keys()) {
+      const npc = npcState.get(id);
+      if (!npc || npc.dead) continue;
+      if (npc.asset === 'expedition-infected' ? (stepNeutral(npc,dt,player,solid,weaponStatus,neighbors)||stepInfected(npc,dt,player,solid)) : stepNeutral(npc,dt,player,solid,weaponStatus,neighbors)) {
+        for(const cover of npcCoverLinks.get(npc.id) || []) { cover.x=npc.x; cover.y=npc.y; if(npc.converted)cover.angle=npc.angle; }
+        continue;
+      }
       if (npc.wait > 0) { npc.wait -= dt; npc.moving = false; continue; }
       if (!npc.hasTarget) {
         // 在出生点周围挑一个能走到的目标点；挑不到就原地再等一会儿。
@@ -662,7 +999,7 @@
         }
       }
       const links = npcCoverLinks.get(npc.id);
-      if (links) for (const cover of links) { cover.x = npc.x; cover.y = npc.y; }
+      if (links) for (const cover of links) { cover.x = npc.x; cover.y = npc.y; if(npc.converted)cover.angle=npc.angle; }
     }
   }
   function npcAt(id) { return npcState.get(id) || null; }
@@ -672,15 +1009,13 @@
     greenhouseAvailable = options.greenhouseAvailable === true;
     orchardYardAvailable = options.orchardYardAvailable || {};
     state = load();
-    carriedIds.clear();
-    for (const id of state.inventory || []) carriedIds.add(id);
-    carried = carriedIds.size;
+    persistDisabled = false;
+    selectWorld(state.seed);
     worldCovers = [];
+    syncHome();
     worldCoversVersion++;
-    npcState.clear();
-    npcCoverVersion = -1;
-    seedNpcs();
-    phase = carried > 0 ? 'outbound' : (bankedAll(stageSites()) ? 'deposited' : 'outbound');
+    restoreNpcs();
+    phase = carriedCount() > 0 ? 'outbound' : (bankedAll(stageSites()) ? 'deposited' : 'outbound');
     exposureMs = 0;
     lastUpdateAt = null;
     lastPersistAt = 0;
@@ -690,17 +1025,36 @@
     message = options.message || (() => {});
     runtime = {
       player: options.player,
+      vehicles: options.vehicles || (()=>[]),
+      openBunker: options.openBunker, openHome: options.openHome, canBuild: options.canBuild,
       setCovers: options.setCovers,
       setPickups: options.setPickups,
       refresh: options.refresh,
       onFelled: options.onFelled,
+      neutralHit: options.neutralHit,
+      encounterVisible: options.encounterVisible,
+      encounterImpact: options.encounterImpact,
+      infectedTarget: options.infectedTarget,
+      infectedContact: options.infectedContact,
+      infectedAttack: options.infectedAttack,
     };
     if(options.player?.ammo && global.ExpeditionEquipment) global.ExpeditionEquipment.initial(options.player,state.equipment);
     // v2 冷启动：恢复上次退出位置；只有位置存在且有限时才覆盖基地出生点。
     if (options.player && state.position) {
       options.player.x = state.position.x;
       options.player.y = state.position.y;
+      // 旧门外侧现在是柱脚。只修正实际相交的落点，保持存档与其余坐标不变。
+      const bc = global.BattleCollision;
+      if (bc && gatePosts.some(post => bc.clearance(options.player, bc.shape(post)) < (options.player.r || 0))) {
+        options.player.y = base.y;
+      }
       if (Number.isFinite(state.position.angle)) options.player.angle = state.position.angle;
+    }
+    // Publish the restored NPC's collider before the first movement/render frame.
+    linkNpcCovers();
+    if (state.position && options.player) {
+      home?.restore(options.player, coversNow(), runtime.vehicles());
+      state.position = {...state.position,x:options.player.x,y:options.player.y};
     }
     runtime.setCovers(coversNow());
     runtime.setPickups(activePickups());
@@ -711,12 +1065,12 @@
     const objectives = stageSites();
     const done = bankedAll(objectives);
     const dismantled = (state.dismantled || []).length;
-    const status = `背包 ${carried} 件 · 已入库 ${state.stored} 件` + (dismantled ? ` · 已拆解 ${dismantled} 件` : '');
+    const status = `背包 ${carriedCount()} 件 · 已入库 ${state.stored} 件` + (dismantled ? ` · 已拆解 ${dismantled} 件` : '');
     if (done && state.trip === 0) {
       return { title: '首趟完成 · 在基地按 F 开始第二趟', target: depot, status: `废料 ${state.scrap} · 可在工作台制作修理包` };
     }
     if (done) return { title: '自由远征首轮完成 · 可继续探索或返回菜单', target: depot, status };
-    if (carried > 0) return { title: '把物资带回基地入库', target: depot, status };
+    if (carriedCount() > 0) return { title: '把物资带回基地入库', target: depot, status };
     const remaining = objectives.filter(waiting);
     if (state.trip === 0) {
       const target = remaining[0]?.id === 'landing-crate' ? landing : village;
@@ -732,8 +1086,51 @@
   }
 
   // 在原有目标文案上追加外围进度提示；原有 title / target / status 判定完全不变。
+  function homeReport() {
+    return home.report(state,supplySites,eastSites,outerData());
+  }
+  function canManage(p=runtime?.player) {
+    if (!home || !state || !p || p.dead || p.hp<=0 || p.inVehicle || !inBase(p)) return false;
+    const b=home.board, bc=global.BattleCollision;
+    return p.y>b.y && near(p,b,145) && !serviceWalls.some(c=>bc.segmentContact(p,{x:b.x,y:b.y+b.h/2},bc.shape(c))<=1);
+  }
+  function manage(action, value) {
+    if (!canManage()) return '请步行到地堡升降井旁。';
+    const report=homeReport();
+    const next={...state};
+    if (action==='build') {
+      if (!report.ready || value!==report.level+1) return '请先完成本级建设条件。';
+      if (runtime.canBuild && !runtime.canBuild(value)) return '建筑资源未完整加载，请恢复资源后重试。';
+      const hit=home.obstruction(value,[runtime.player,...runtime.vehicles(),...npcState.values()]);
+      if (hit) return hit.name+'施工区被占用，请先腾空 ('+hit.x+', '+hit.y+')。';
+      next.baseLevel=value;
+    } else if (action==='craft') {
+      if (report.level<3 || !(global.ExpeditionBunker?.active() ? global.ExpeditionBunker.atWorkshop() : canReachStation(runtime.player,workbench,70))) return '请到地下工坊或地面工作台前制作。';
+      if (!Number.isSafeInteger(value) || value<1 || value>Math.floor(state.scrap/2)) return '数量无效或废料不足。';
+      next.scrap-=value*2;
+      next.repairKits+=value;
+    } else if (action==='track') {
+      if (value!==null && !report.known.some(s=>s.id===value && s.status==='待回收' && (!s.region || report.level===4))) return '该地点暂不可追踪。';
+      next.trackedSite=value;
+    } else return '未知操作。';
+    if (!save(next)) return lastSaveError;
+    state=next;
+    if (action==='build') {
+      syncHome();
+      runtime.setCovers(coversNow());
+    }
+    return '';
+  }
   function objective() {
     const result = objectiveCore();
+    if (state.trackedSite && !carriedCount()) {
+      const target=[...stageSites(),...outerData().sites].find(s=>s.id===state.trackedSite && waiting(s));
+      if (target && (!target.region || state.baseLevel===4 && state.visitedRegions.includes(target.region)
+          && state.explored.includes(Math.floor(target.x/200)+','+Math.floor(target.y/200)))) {
+        result.title='追踪 · '+target.name;
+        result.target=target;
+      }
+    }
     const outer = outerSummary();
     result.hint = `外围地区 ${outer.regionsVisited}/${outer.regionsTotal} · 地貌 ${outer.biomesVisited}/${outer.biomesTotal} · 外围物资 ${outer.waiting} 处`;
     return result;
@@ -748,15 +1145,13 @@
   }
 
   function deposit() {
-    if (carried <= 0) { message('背包里没有可入库的物资'); return false; }
-    const amount = carried;
-    const next = settleTrip({ ...state, picked: [...state.picked, ...carriedIds],
+    if (carriedCount() <= 0) { message('背包里没有可入库的物资'); return false; }
+    const amount = carriedCount();
+    const next = settleTrip({ ...state, inventory: [], picked: [...state.picked, ...state.inventory],
       stored: state.stored + amount, scrap: state.scrap + amount,
       coins: state.coins + amount * 4, lastDeposit: { trip: state.trip, amount, at: Date.now() } });
-    if (!save(next, { inventory: [] })) { message(lastSaveError + ' · 入库未保存'); return false; }
+    if (!save(next)) { message(lastSaveError + ' · 入库未保存'); return false; }
     state = next;
-    carriedIds.clear();
-    carried = 0;
     phase = bankedAll(stageSites()) ? 'deposited' : 'outbound';
     runtime.refresh();
     message(`已入库 ${amount} 件 · 库存 ${state.stored} · 废料 +${amount} · 货币 +${amount * 4}`);
@@ -764,24 +1159,24 @@
   }
 
   function pickUp(site) {
-    if (state.picked.includes(site.id) || carriedIds.has(site.id)) return false;
-    carriedIds.add(site.id);
-    carried += 1;
+    if (state.picked.includes(site.id) || state.inventory.includes(site.id)) return false;
+    state.inventory = [...state.inventory, site.id];
+    if (state.trackedSite===site.id) state.trackedSite=null;
     runtime.setPickups(activePickups());
-    message(`拾取 ${site.name} · 背包 ${carried} 件`);
+    message(`拾取 ${site.name} · 背包 ${carriedCount()} 件`);
     return true;
   }
 
   function failExpedition(player, reason = '警戒区暴露') {
     // 失败只掉一件当趟未入库物资，遗落物仍可下一次拾回。
-    const lostId = Array.from(carriedIds).at(-1) || null;
-    const remainingIds = Array.from(carriedIds).filter(id => id !== lostId);
-    const next = { ...state, failedTrips: (state.failedTrips || 0) + 1,
+    const lostId = state.inventory.at(-1) || null;
+    const remainingIds = state.inventory.filter(id => id !== lostId);
+    // 物资、失败记录和复出点一次提交，读档不能再回到出事地点。
+    const position = { x: base.x, y: base.y, angle: player.angle || 0 };
+    const next = { ...state, position, inventory: remainingIds, failedTrips: (state.failedTrips || 0) + 1,
       lastFailure: { trip: state.trip, reason, lostId, at: Date.now() } };
-    if (!save(next, { inventory: remainingIds })) { message(lastSaveError + ' · 撤离未结算'); return false; }
+    if (!save(next, { position })) { message(lastSaveError + ' · 撤离未结算'); return false; }
     state = next;
-    if (lostId) carriedIds.delete(lostId);
-    carried = carriedIds.size;
     exposureMs = 0;
     evacuationRetryAt = 0;
     player.x = base.x;
@@ -793,13 +1188,21 @@
     return true;
   }
 
+  function settleDefeat() {
+    const player = runtime?.player;
+    if (!player || !(player.hp <= 0)) return false;
+    // 结算页、重试和关闭页面可能先后到达，只有成功落盘才锁定本次结算。
+    if (!runtime.defeatSettled) runtime.defeatSettled = failExpedition(player, '远征遇险');
+    return runtime.defeatSettled;
+  }
+
   function persistProgress(player) {
     if (!state || !player) return;
     const now = performance.now();
     const position = { x: Number(player.x.toFixed(2)), y: Number(player.y.toFixed(2)), angle: Number((player.angle || 0).toFixed(4)) };
     if (now - lastPersistAt < 1200 && lastPersistPos &&
       Math.hypot(position.x - lastPersistPos.x, position.y - lastPersistPos.y) < 64) return;
-    if (!save(state, { position, inventory: [...carriedIds], phase })) return;
+    if (!save(state, { position, phase })) return;
     lastPersistAt = now;
     lastPersistPos = position;
   }
@@ -810,6 +1213,7 @@
     const delta = lastUpdateAt === null ? 0 : Math.max(0, Math.min(100, now - lastUpdateAt));
     lastUpdateAt = now;
     stepNpcs(delta / 1000);
+    if (player.hp <= 0) return;
     if (inExposureArea(player)) {
       exposureMs = Math.min(EXPOSURE.duration, exposureMs + delta);
       if (exposureMs >= EXPOSURE.duration && now >= evacuationRetryAt) {
@@ -853,10 +1257,10 @@
     rural: { action: () => null, text: () => '农村 · 田埂告示：果园与温室已恢复，物资可带回基地入库' },
     city: { action: () => 'buy', text: () => `城市警务点 · 购买${SHOP[0].name} ${SHOP[0].price} 货币（余额 ${state.coins}）` },
     factory: {
-      action: () => (carried > 0 ? 'dismantle' : null),
-      text: () => (carried > 0 ? `工厂拆解台 · 拆解 1 件物资 → 废料 +1（背包 ${carried}）` : '工厂拆解台 · 背包为空'),
+      action: () => (carriedCount() > 0 ? 'dismantle' : null),
+      text: () => (carriedCount() > 0 ? `工厂拆解台 · 拆解 1 件物资 → 废料 +1（背包 ${carriedCount()}）` : '工厂拆解台 · 背包为空'),
     },
-    military: { action: () => null, text: () => '军事基地 · 值守亭：外围道路可自由通行，营区两侧有物资箱' },
+    military: { action: () => null, text: () => '军事基地 · 值守亭：沿主路可到跑道、机库及北侧雷达区，物资箱在营区和后勤区' },
     wasteland: { action: () => null, text: () => '荒野补给棚 · 可在这里歇脚，碎石场还有物资' },
     infected: { action: () => null, text: () => '感染区 · 危险标识：拿上物资尽快撤离' },
   };
@@ -865,10 +1269,31 @@
   // 也应能直接开始下一趟，不必再走回出生点。
   const inBase = player => !!player && player.x >= 220 && player.x <= 560 && player.y >= 650 && player.y <= 900;
 
+  const gatePosts = covers.filter(c => c.gatePost);
+  const workbench = props.find(item => item.id === 'workbench');
+  const kiosk = props.find(item => item.id === 'depot-kiosk');
+  // 操作面朝向院内。视线只检查附近固定实体，巡逻员经过不应切断交互。
+  const serviceWalls = covers.filter(c => !c.npc && !c.tree && inBase(c));
+  function canReachStation(player, point, range, fromSouth = false) {
+    if (!near(player, point, range)) return false;
+    if (fromSouth ? player.y < kiosk.y : player.y > point.y) return false;
+    const bc = global.BattleCollision;
+    if (!bc) return true;
+    for (const wall of serviceWalls) {
+      const box = bc.shape(wall);
+      if (bc.clearance(player, box) <= 0) return false;
+      if (wall.x === point.x && wall.y === point.y) continue;
+      if (bc.segmentContact(player, point, box) <= 1) return false;
+    }
+    return true;
+  }
+
   function promptFor(player) {
     if (!state || !player) return null;
-    if (near(player, depot)) {
-      if (carried > 0) return { key: 'F', text: `入库 ${carried} 件物资`, action: 'deposit' };
+    if (canManage(player) && near(player,home.board,51))
+      return {key:'F',text:'乘升降机进入地堡 B1',action:'bunker'};
+    if (canReachStation(player, depot, 70, true)) {
+      if (carriedCount() > 0) return { key: 'F', text: `入库 ${carriedCount()} 件物资`, action: 'deposit' };
       if (state.trip === 0 && bankedAll(supplySites)) return { key: 'F', text: '回收终端 · 开始第二趟远征', action: 'next-trip' };
       if (state.trip >= 1 && bankedAll(eastSites)) return { key: 'F', text: '回收终端 · 两趟均已完成', action: null };
       return { key: 'F', text: '回收终端 · 背包为空', action: null };
@@ -883,11 +1308,11 @@
     if (greenhouseAvailable && near(player, GREENHOUSE.interaction, GREENHOUSE.interaction.radius)) {
       return { key: 'F', text: '村镇温室 · 旧告示：河岸栈桥断开时可从南侧绕行', action: null };
     }
-    if (near(player, { x: 318, y: 806 })) {
+    if (canReachStation(player, workbench, 70)) {
       return { key: 'F', text: state.scrap >= 2 ? `工作台 · 用 2 废料制作修理包（废料 ${state.scrap}）` : `工作台 · 废料不足（${state.scrap}/2）`, action: state.scrap >= 2 ? 'craft' : null };
     }
-    if (near(player, dismantleBench, 66)) {
-      return { key: 'F', text: carried > 0 ? `拆解台 · 拆解 1 件物资 → 废料 +1（背包 ${carried}）` : '拆解台 · 背包为空', action: carried > 0 ? 'dismantle' : null };
+    if (canReachStation(player, dismantleBench, 66)) {
+      return { key: 'F', text: carriedCount() > 0 ? `拆解台 · 拆解 1 件物资 → 废料 +1（背包 ${carriedCount()}）` : '拆解台 · 背包为空', action: carriedCount() > 0 ? 'dismantle' : null };
     }
     if (near(player, { x: 1290, y: 730 }, 96)) {
       const item = SHOP[0];
@@ -918,26 +1343,28 @@
     const prompt = promptFor(player);
     if (!prompt) { message('附近没有可互动目标'); return false; }
     if (!prompt.action) { message(prompt.text); return false; }
-    // 重复确认保护：同一动作 400 ms 内只结算一次。
+    // 砍伐由动作时钟负责去重；其他互动仍保留 400 ms 防止重复结算。
+    if (prompt.action === 'chop') return chop(player, prompt.tree);
     const now = performance.now();
-    if (lastAction.name === prompt.action && now - lastAction.at < 400) return false;
+    // 入库后提示立刻切到第二趟，同一终端的双击仍算一次操作。
+    const doubleDeposit = lastAction.name === 'deposit' && prompt.action === 'next-trip';
+    if ((lastAction.name === prompt.action || doubleDeposit) && now - lastAction.at < 400) return false;
     lastAction = { name: prompt.action, at: now };
+    if (prompt.action === 'bunker') return runtime.openBunker?.() ?? false;
+    if (prompt.action === 'home') return runtime.openHome?.() ?? false;
     if (prompt.action === 'deposit') return deposit();
     if (prompt.action === 'next-trip') return nextTrip(player);
-    if (prompt.action === 'chop') return chop(player, prompt.tree);
     if (prompt.action === 'dismantle') {
-      if (carried <= 0) { message('背包里没有可拆解的物资'); return false; }
-      const id = Array.from(carriedIds).at(-1);
-      const remainingIds = Array.from(carriedIds).filter(carriedId => carriedId !== id);
-      const next = settleTrip({ ...state, scrap: state.scrap + 1, dismantled: [...(state.dismantled || []), id] });
-      if (!save(next, { inventory: remainingIds })) { message(lastSaveError); return false; }
+      if (carriedCount() <= 0) { message('背包里没有可拆解的物资'); return false; }
+      const id = state.inventory.at(-1);
+      const remainingIds = state.inventory.filter(carriedId => carriedId !== id);
+      const next = settleTrip({ ...state, inventory: remainingIds, scrap: state.scrap + 1, dismantled: [...(state.dismantled || []), id] });
+      if (!save(next)) { message(lastSaveError); return false; }
       state = next;
-      carriedIds.delete(id);
-      carried = carriedIds.size;
       phase = bankedAll(stageSites()) ? 'deposited' : 'outbound';
       runtime.setPickups(activePickups());
       runtime.refresh();
-      message(`已拆解 1 件物资 · 废料 ${state.scrap} · 背包 ${carried}`);
+      message(`已拆解 1 件物资 · 废料 ${state.scrap} · 背包 ${carriedCount()}`);
       return true;
     }
     if (prompt.action === 'craft') {
@@ -974,14 +1401,14 @@
   }
 
   function nextTrip(player = runtime?.player) {
-    if (carried > 0) { message('请先把背包物资入库'); return false; }
+    if (carriedCount() > 0) { message('请先把背包物资入库'); return false; }
     if (state.trip >= 1) { message(bankedAll(eastSites) ? '两趟均已完成，可自由探索' : '继续本趟东岸探索'); return false; }
     if (!bankedAll(supplySites)) { message('请先收齐并入库首趟三处物资'); return false; }
     if (player && !inBase(player)) { message('请先回到基地再开始第二趟'); return false; }
-    const next = { ...state, trip: 1, completedTrips: Math.max(state.completedTrips || 0, 1) };
-    if (!save(next, { inventory: [] })) { message(lastSaveError); return false; }
+    const position = { x: base.x, y: base.y, angle: player?.angle || 0 };
+    const next = { ...state, position, trip: 1, completedTrips: Math.max(state.completedTrips || 0, 1) };
+    if (!save(next, { position })) { message(lastSaveError); return false; }
     state = next;
-    carried = 0;
     phase = bankedAll(stageSites()) ? 'deposited' : 'outbound';
     if (player) { player.x = base.x; player.y = base.y; }
     exposureMs = 0;
@@ -994,7 +1421,7 @@
 
   function snapshot() {
     return {
-      ...state, carried, phase,
+      ...state, atBoard:canManage(), inventory: [...state.inventory], carried: carriedCount(), phase,
       bridgeModel: state.bridgeRepaired ? 'expedition-bridge-intact' : 'expedition-bridge-gap',
       lastSaveError, where: lastWhere, outer: outerSummary(),
     };
@@ -1005,25 +1432,24 @@
   // begin() 仍会自己 load()，因此简报页看到的内容与真正开局的判定完全一致。
   function briefing() {
     const saved = load();
+    const previousSeed = worldSeed;
     const pos = saved.position && Number.isFinite(saved.position.x) && Number.isFinite(saved.position.y)
       ? { x: saved.position.x, y: saved.position.y, angle: Number.isFinite(saved.position.angle) ? saved.position.angle : 0 }
       : null;
     let archived = false;
-    try { archived = !!localStorage.getItem(SAVE_KEY) || !!localStorage.getItem(SAVE_KEY_V1); } catch { /* ignore */ }
-    const keep = { state, carried, phase, lastWhere, runtime };
-    const added = [];
-    for (const id of saved.inventory || []) if (!carriedIds.has(id)) { carriedIds.add(id); added.push(id); }
+    try { archived = !!localStorage.getItem(SAVE_KEY) || !!localStorage.getItem(BACKUP_KEY) || !!localStorage.getItem(SAVE_KEY_V1); } catch { /* ignore */ }
+    const keep = { state, phase, lastWhere, runtime };
     const noop = () => {};
     try {
+      selectWorld(saved.seed);
       state = saved;
-      carried = carriedIds.size;
-      phase = carried > 0 ? 'outbound' : (bankedAll(stageSites()) ? 'deposited' : 'outbound');
+      phase = carriedCount() > 0 ? 'outbound' : (bankedAll(stageSites()) ? 'deposited' : 'outbound');
       // 目标文案里的「是否已在东岸」按存档落点判断：简报页要显示玩家上次停在哪里。
       runtime = pos ? { player: pos, setCovers: noop, setPickups: noop, refresh: noop, onFelled: noop } : null;
       lastWhere = pos ? whereAt(pos) : null;
       const data = outerData();
       return {
-        state: saved, carried, phase, position: pos, where: lastWhere,
+        state: saved, carried: carriedCount(), phase, position: pos, where: lastWhere,
         objective: objective(), outer: outerSummary(),
         bridgeModel: saved.bridgeRepaired ? 'expedition-bridge-intact' : 'expedition-bridge-gap',
         lastSaveError, archived,
@@ -1032,8 +1458,8 @@
         stations: data.stations, regions: data.layouts,
       };
     } finally {
-      for (const id of added) carriedIds.delete(id);
-      state = keep.state; carried = keep.carried; phase = keep.phase; lastWhere = keep.lastWhere; runtime = keep.runtime;
+      selectWorld(previousSeed);
+      state = keep.state; phase = keep.phase; lastWhere = keep.lastWhere; runtime = keep.runtime;
     }
   }
 
@@ -1042,13 +1468,13 @@
     if (!state) return null;
     return {
       trip: state.trip,
-      carried,
+      carried: carriedCount(),
       stored: state.stored,
       scrap: state.scrap,
       coins: state.coins,
       repairKits: state.repairKits,
       bridgeRepaired: state.bridgeRepaired,
-      picked: [...state.picked, ...carriedIds],
+      picked: [...state.picked, ...state.inventory],
       dismantled: [...(state.dismantled || [])],
       explored: state.explored.length,
       failedTrips: state.failedTrips,
@@ -1071,54 +1497,75 @@
     };
   }
 
+  // 预览、简报与开局必须先选择同一份存档的世界。
+  selectWorld(load().seed);
   global.ExpeditionMode = Object.freeze({
     layout: Object.freeze({
       level, entry: base, checkpoint: village, exit: depot, compound: landing, rally: farBank,
       trainingRange: null, southYard: farBank, eastDepot: depot,
       road, flank, bypass: detour, trenches: [], trainingVehicles: [],
       props, bridge: BRIDGE, river: RIVER,
-      vehicles: vehicleSites(),
-      seed: SEED, streaming: true,
+      get vehicles() { return vehicleSites(); },
+      get seed() { return worldSeed; }, streaming: true,
       landmarks: [base, village, landing, farBank, depot],
       navigation: { entry: base, approach: village, objective: landing, exit: depot, landmarks: [base, village, landing, depot], route: road },
       isAirborne: () => false,
     }),
-    begin, update, interact, promptFor, deposit, nextTrip, snapshot, briefing, objective, probe,
+    homeReport, manage, canManage, begin, update, interact, promptFor, deposit, nextTrip, settleDefeat, snapshot, briefing, objective, probe,
     where: whereAt, outer: () => outerData(), outerSummary,
     covers: coversNow, fixedCovers: fixedCoversNow, pickups: activePickups, setWorldCovers,
     felled: felledIds, chopTarget, vehicles: vehicleSites, vehicleSiteIds, crushableByVehicle, crush,
     npcs: () => [...npcState.values()].map(npc => ({
-      id: npc.id, asset: npc.asset, x: npc.x, y: npc.y, angle: npc.angle, moving: npc.moving,
-      homeX: npc.homeX, homeY: npc.homeY, clip: npc.profile.clip, rate: npc.profile.rate,
+      id: npc.id, asset: npc.asset, role:npc.ambientRole||null, reaction:npc.reaction||null, targetId:npc.focusId||null, hp:npc.hp??null, dead:!!npc.dead, gear:npc.displayGear||null, x: npc.x, y: npc.y, angle: npc.angle, moving: npc.moving,
+      converted: !!npc.converted, homeX: npc.homeX, homeY: npc.homeY, clip: npc.profile.clip, rate: npc.profile.rate,
     })),
-    npcAt, stepNpcs, npcProfile: asset => NPC_PROFILE[asset] || null,
-    reload: () => { state = load(); return state; },
+    npcAt, isNpcDefeated, noticeCivilianHit, mountWildNpc, unmountWildNpc, stepNpcs, npcProfile: asset => NPC_PROFILE[asset] || null,
+    reload: () => {
+      state = load();
+      selectWorld(state.seed);
+      syncHome();
+      // 同世界重读保留当前流式层已经挂载的野外位点。
+      const ambient = [...npcState.values()].filter(n => n.ambientRole);
+      restoreNpcs();
+      for (const n of ambient) {
+        if (!n.id.startsWith('ambient:') || !n.id.includes(':' + worldSeed + '/')) continue;
+        mountWildNpc({ id:n.id, asset:n.asset, role:n.ambientRole, faction:n.faction, x:n.homeX, y:n.homeY });
+      }
+      linkNpcCovers();
+      return state;
+    },
     saveNow: () => save(state, {
-      inventory: [...carriedIds],
       position: runtime?.player ? {
         x: Number(runtime.player.x.toFixed(2)), y: Number(runtime.player.y.toFixed(2)),
         angle: Number((runtime.player.angle || 0).toFixed(4)),
       } : undefined,
     }),
-    hasSave: () => { try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; } },
+    hasSave: () => { try { return !!localStorage.getItem(SAVE_KEY) || !!localStorage.getItem(BACKUP_KEY); } catch { return false; } },
     hasLegacySave: () => { try { return !!localStorage.getItem(SAVE_KEY_V1); } catch { return false; } },
     clearSave: () => { try { persistDisabled = true; localStorage.removeItem(SAVE_KEY); localStorage.removeItem(BACKUP_KEY); } catch { /* ignore */ } },
     reset: () => {
-      state = fresh(); carriedIds.clear(); carried = 0; worldCovers = []; phase = 'outbound';
-      worldCoversVersion++; npcState.clear(); npcCoverVersion = -1;
+      state = fresh(); worldCovers = []; phase = 'outbound';
+      worldCoversVersion++;
+      selectWorld(state.seed);
+      syncHome();
+      restoreNpcs();
+      linkNpcCovers();
       exposureMs = 0; lastUpdateAt = null; evacuationRetryAt = 0;
       lastPersistAt = 0; lastPersistPos = null;
       return state;
     },
     get state() { return state; },
-    get carried() { return carried; },
+    get carried() { return carriedCount(); },
   });
 
   // 退出页面/切后台时补一次落盘；saveNow 在暂停菜单返回主菜单前也会调用。
   if (typeof addEventListener === 'function') {
     addEventListener('pagehide', () => {
+      if (runtime?.player?.hp <= 0) {
+        settleDefeat();
+        return;
+      }
       if (state && runtime?.player) save(state, {
-        inventory: [...carriedIds],
         position: {
           x: Number(runtime.player.x.toFixed(2)), y: Number(runtime.player.y.toFixed(2)),
           angle: Number((runtime.player.angle || 0).toFixed(4)),

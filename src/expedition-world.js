@@ -84,12 +84,27 @@
     const bottom = lerp(gridValue(seed, x0, y0 + 1), gridValue(seed, x0 + 1, y0 + 1), tx);
     return round2(lerp(top, bottom, ty) * TERRAIN_HEIGHT);
   }
+  function straightBlock(cx,cy) {
+    const x=cx*256,y=cy*256;
+    if(districtContains('town',x,y)||districtContains('rural',x,y)&&x<-768)return true;
+    return (districtContains('city',x,y)||districtContains('factory',x,y)) &&
+      !((cx>=12&&cx<=14&&cy>=1&&cy<=3)||(cx>=10&&cx<=12&&cy>=6&&cy<=8));
+  }
   function edgeRoadY(seed, boundaryX, cy) {
+    // 尽端路也要保持最后一个路口笔直，否则大车转弯会扫到末排建筑。
+    const exit=ROAD_EXITS.some(([x,lo,hi])=>boundaryX===x&&cy*256>=lo&&cy*256<hi);
+    if(exit||(boundaryX!==5632&&straightBlock(boundaryX/256,cy)&&straightBlock(boundaryX/256-1,cy)))
+      return cy*256+108+hashParts(['avenue',seed>>>0,cy])%23;
     const span = CHUNK_SIZE - 96;
     const value = hashParts(['road-y', GENERATOR_VERSION, seed >>> 0, boundaryX, cy]) % (span + 1);
     return round2(cy * CHUNK_SIZE + 48 + value);
   }
   function edgeRoadX(seed, boundaryY, cx) {
+    const south=straightBlock(cx,boundaryY/256),north=straightBlock(cx,boundaryY/256-1);
+    // 新区出口维持直线，老城区与任务区接缝仍使用原种子。
+    const extension=cx>=22||cx< -3||(cx>=2&&cx<7);
+    if((north&&south)||(extension&&(north||south)))
+      return cx*256+112+hashParts(['boulevard',seed>>>0,cx])%19;
     const span = CHUNK_SIZE - 96;
     const value = hashParts(['road-x', GENERATOR_VERSION, seed >>> 0, boundaryY, cx]) % (span + 1);
     return round2(cx * CHUNK_SIZE + 48 + value);
@@ -414,6 +429,15 @@
     for (const road of list) {
       if (!road) continue;
       const ax = road.from.x, ay = road.from.y, dx = road.to.x - ax, dy = road.to.y - ay;
+      const ex=road.to.x,ey=road.to.y;
+      const sx=Math.max(0,Math.min(ax,ex)-cx-hw,cx-Math.max(ax,ex)-hw);
+      const sy=Math.max(0,Math.min(ay,ey)-cy-hh,cy-Math.max(ay,ey)-hh);
+      const lower=sx*sx+sy*sy;
+      if(lower>=best*best)continue;
+      if(!dx||!dy){
+        if(lower===0)return 0;
+        best=Math.sqrt(lower);continue;
+      }
       let start = 0, end = 1, hit = true;
       for (const [p, v, bound] of [[ax - cx, dx, hw], [ay - cy, dy, hh]]) {
         if (Math.abs(v) < 1e-9) { if (Math.abs(p) > bound) { hit = false; break; } continue; }
@@ -433,10 +457,428 @@
   // 外圈地貌装饰：只做视觉与少量遮挡，不切断道路，不参与旧存档。
   // 只有「有建筑的地区」铺路：农村 / 城区 / 工厂 / 军事基地 / 感染区各占 3×3 区块。
   // 荒野地貌（沙漠、湿地、丛林、荒野、河道）与荒野区不铺路，也不再给装饰件留路基。
-  const ROAD_REGIONS = new Set(['rural', 'city', 'factory', 'military', 'infected']);
+  // Infill is separate from the original placement pass. Existing citizens, shops,
+  // vehicles and saved crates retain their original seed, ID and coordinates.
+  const ORIGINAL_BOUNDS = {
+    city:    { x0:3072, x1:5632, y0:0, y1:1536,
+      // The western edge includes the existing undeveloped buffer at chunk 16,2.
+      hole:{ x0:4096, x1:5120, y0:512, y1:1280 } },
+    factory: { x0:2560, x1:5632, y0:1536, y1:4096 },
+  };
+  // 分区边界与竖向道路共用坐标。老城区的物资、交互点仍由原来的布点器负责。
+  const EXTENSIONS = {
+    city: {x0:5632,x1:10240,y0:0,y1:1536},
+    factory: {x0:5632,x1:7424,y0:1536,y1:4096},
+    rural: {x0:-2304,x1:-768,y0:256,y1:1024},
+    town: {x0:512,x1:1792,y0:1536,y1:2816},
+  };
+  const ROAD_EXITS=[
+    [EXTENSIONS.town.x0,EXTENSIONS.town],[EXTENSIONS.town.x1,EXTENSIONS.town],
+    [EXTENSIONS.city.x1,EXTENSIONS.city],[EXTENSIONS.factory.x1,EXTENSIONS.factory],
+    [EXTENSIONS.rural.x0,EXTENSIONS.rural],
+  ].map(([x,a])=>[x,a.y0,a.y1]);
+  const DISTRICT_BOUNDS={
+    city:{...ORIGINAL_BOUNDS.city,x1:EXTENSIONS.city.x1},
+    factory:{...ORIGINAL_BOUNDS.factory,x1:EXTENSIONS.factory.x1},
+    rural:{...EXTENSIONS.rural,x1:0},town:EXTENSIONS.town,
+  };
+  const CITY_STREETS=[
+    ['市政服务区',['TownHall','TownClinic','CityClock','CityOffice']],
+    ['商业步行街',['CityStore','CityCafe','CityCorner']],
+    ['滨园住宅区',['CityCourt','CityFlats','TownInn']],
+    ['中央商务区',['CitySpire','CityOffice','CityClock']],
+    ['货运仓储区',['WorksDepot','WorksStore','WorksOffice']],
+    ['花园社区',['TownCottage','TownHome','TownSilver','TownMarket']],
+  ];
+  const bandsCache=new Map();
+  function districtBands(seed,id){
+    const key=(seed>>>0)+':'+id;
+    if(bandsCache.has(key))return bandsCache.get(key);
+    const a=EXTENSIONS[id];
+    if(!a)return [];
+    const edges=[a.x0];
+    for(let cx=a.x0/256;cx<a.x1/256;cx++){
+      if(districtRoadEnabled(cx,a.y0/256,'y'))edges.push(edgeRoadX(seed,a.y0+256,cx));
+    }
+    edges.push(a.x1);
+    const names=id==='factory'?['装卸场','加工车间','动力站','物流园']:
+      id==='town'?['南街','南市集','果园新村']:['果林','农庄','谷仓区','田园'];
+    const bands=edges.slice(1).map((x1,i)=>({x0:edges[i],x1,y0:a.y0,y1:a.y1,
+      name:id==='city'?CITY_STREETS[Math.min(i,CITY_STREETS.length-1)][0]:names[i%names.length]}));
+    if(bandsCache.size>=16)bandsCache.clear();
+    bandsCache.set(key,bands);
+    return bands;
+  }
+  function districtName(seed,id,x,y){
+    const a=EXTENSIONS[id];
+    if(!a||x<a.x0||x>=a.x1||y<a.y0||y>=a.y1)return id==='city'?(x<4100?'老城中心':'东环街区'):'';
+    return districtBands(seed,id).find(b=>x<b.x1)?.name||'';
+  }
+  // 直接从两侧道路反算街坊。所有尺寸使用同一米制表，未放下的地块留作退界。
+  function extendDistrict(seed,id,placed,occupied){
+    const a=EXTENSIONS[id];
+    if(!a)return;
+    const roads=[],rows=[a.y0];
+    for(let cy=a.y0/256-1;cy<=a.y1/256;cy++){
+      if(cy>=a.y0/256&&cy<a.y1/256&&districtRoadEnabled(a.x0/256,cy,'x'))
+        rows.push(edgeRoadY(seed,a.x0+256,cy));
+      for(let cx=a.x0/256-1;cx<=a.x1/256;cx++){
+        if(!chunkHasRoads(cx,cy))continue;
+        const x=cx*256,y=cy*256;
+        if(districtRoadEnabled(cx,cy,'x'))roads.push({from:{x,y:edgeRoadY(seed,x,cy)},to:{x:x+256,y:edgeRoadY(seed,x+256,cy)}});
+        if(districtRoadEnabled(cx,cy,'y'))roads.push({from:{x:edgeRoadX(seed,y,cx),y},to:{x:edgeRoadX(seed,y+256,cx),y:y+256}});
+      }
+    }
+    rows.push(a.y1);
+    const palettes={
+      factory:[['WorksDepot','WorksBay','WorksStore'],['WorksMill','WorksHall','WorksStore'],['WorksPlant','WorksTanks','WorksOffice'],['WorksDepot','WorksOffice']],
+      rural:[['TownBarn','TownHome','TownCottage'],['TownHome','TownSilver','TownCottage'],['TownBarn','TownCottage','TownHome']],
+      town:[['TownHome','TownCottage'],['TownMarket','TownInn','TownClinic'],['TownSilver','TownHome','TownCottage']]
+    };
+    const occupiedHere=occupied.concat(placed),gap=id==='rural'?60:35;
+    for(const [col,band] of districtBands(seed,id).entries()){
+      const types=id==='city'?CITY_STREETS[Math.min(col,CITY_STREETS.length-1)][1]:palettes[id][col%palettes[id].length];
+      const left=band.x0+(band.x0===a.x0?30:61),right=band.x1-(band.x1===a.x1?30:61);
+      for(let r=1;r<rows.length;r++){
+        const low=rows[r-1]+(r===1?30:61),high=rows[r]-(r===rows.length-1?30:61);
+        const depth=high-low;
+        if(depth<96||right-left<110)continue;
+        const sides=depth>=262?[0,1]:[r===1?1:0];
+        for(const side of sides){
+          const order=hashParts(['frontage',seed>>>0,id,col,r,side]);
+          let start=left;
+          for(let j=0;start+110<=right;j++){
+            let found=false;
+            for(let k=0;k<types.length;k++){
+              const part=types[(order+j+k)%types.length],info=DISTRICT_PARTS[part];
+              const box={w:info.w*15,h:info.d*15};
+              if(start+box.w>right||box.h>depth)continue;
+              const x=start+box.w/2,y=side?high-box.h/2:low+box.h/2;
+              if(occupiedHere.some(o=>Math.abs(x-o.x)<(box.w+o.box.w)*.5+gap&&Math.abs(y-o.y)<(box.h+o.box.h)*.5+gap))continue;
+              const clear=boxRoadDistance(box,x,y,roads);
+              if(clear<58)continue;
+              const item={id:[id,'block',col,r,side,j].join('-'),part,asset:info.fallback,angle:side?Math.PI:0,scale:1,
+                x,y,box,cover:{w:info.w,h:info.d},radius:Math.hypot(box.w,box.h)*.5,coverRadius:Math.min(box.w,box.h)*.5,
+                roadClear:round2(clear),clear:round2(clear),chunk:chunkKey(chunkCoord(x),chunkCoord(y)),z:round2(terrainHeight(x,y,seed)),district:band.name};
+              placed.push(item);occupiedHere.push(item);
+              start+=box.w+gap;found=true;break;
+            }
+            if(!found)start+=32;
+          }
+        }
+      }
+    }
+  }
+
+  // Keep the old wasteland and its pickups within the eastern ring road.
+  function districtContains(id,x,y,halfW=0,halfD=0) {
+    const b=DISTRICT_BOUNDS[id];
+    if(!b||x-halfW<b.x0||x+halfW>=b.x1||y-halfD<b.y0||y+halfD>=b.y1)return false;
+    const h=b.hole;
+    return !h||x+halfW<h.x0||x-halfW>=h.x1||y+halfD<h.y0||y-halfD>=h.y1;
+  }
+  const TOWN_BLOCKS = [
+    ['orchard-01','TownHome',1008,131],['orchard-02','TownMarket',1166,132],
+    ['orchard-03','TownCottage',1313,134],['orchard-04','TownHome',1475,134],
+    ['orchard-05','TownSilver',1640,130],['orchard-06','TownCottage',1808,134],
+    ['garden-01','TownCottage',1006,1341],['garden-02','TownHome',1166,1340],
+    ['garden-03','TownMarket',1321,1341],['garden-04','TownSilver',1471,1342],
+    ['garden-05','TownHome',1637,1342],['garden-06','TownCottage',1806,1340],
+    ['north-01','TownSilver',1025,368],['north-02','TownCottage',1217,362],
+    ['north-03','TownHome',1403,369],['north-04','TownInn',1613,361],
+    ['west-01','TownCottage',1046,607],['east-01','TownMarket',1750,611],
+    ['east-02','TownSilver',1818,365],['east-03','TownCottage',1822,850],
+    ['south-01','TownHome',1032,852],['south-02','TownInn',1322,1057],
+    ['south-03','TownSilver',1603,1023],['south-04','TownCottage',1797,1020],
+  ].map(([suffix,part,x,y])=>({id:'village-'+suffix,part,x,y,angle:y>760?Math.PI:0}));
+  const DISTRICT_PARTS = {
+  "TownHall": {
+    "w": 11.4,
+    "d": 8.2,
+    "h": 6.95,
+    "pack": "hy-town",
+    "fallback": "expedition-b07"
+  },
+  "TownHome": {
+    "w": 9.1,
+    "d": 6.9,
+    "h": 5.27,
+    "pack": "hy-town",
+    "fallback": "expedition-b07"
+  },
+  "TownInn": {
+    "w": 12.8,
+    "d": 7.8,
+    "h": 8.52,
+    "pack": "hy-town",
+    "fallback": "expedition-b07"
+  },
+  "TownBarn": {
+    "w": 15.2,
+    "d": 8,
+    "h": 6.65,
+    "pack": "hy-town",
+    "fallback": "expedition-b02"
+  },
+  "TownMarket": {
+    "w": 7.4,
+    "d": 6.5,
+    "h": 4.9,
+    "pack": "hy-town",
+    "fallback": "expedition-cityshop"
+  },
+  "TownClinic": {
+    "w": 8.1,
+    "d": 7.6,
+    "h": 7.95,
+    "pack": "hy-town",
+    "fallback": "expedition-cityoffice"
+  },
+  "TownCottage": {
+    "w": 8.4,
+    "d": 6.6,
+    "h": 5.08,
+    "pack": "hy-town",
+    "fallback": "expedition-b07"
+  },
+  "TownSilver": {
+    "w": 8.8,
+    "d": 6.8,
+    "h": 5.24,
+    "pack": "hy-town",
+    "fallback": "expedition-b07"
+  },
+  "WorksHall": {
+    "w": 16,
+    "d": 10.4,
+    "h": 8.2,
+    "pack": "hy-factory",
+    "fallback": "expedition-factory"
+  },
+  "WorksDepot": {
+    "w": 18,
+    "d": 9,
+    "h": 7.2,
+    "pack": "hy-factory",
+    "fallback": "expedition-b02"
+  },
+  "WorksBay": {
+    "w": 16,
+    "d": 15.2,
+    "h": 9.4,
+    "pack": "hy-factory",
+    "fallback": "expedition-factory"
+  },
+  "WorksMill": {
+    "w": 21,
+    "d": 12.4,
+    "h": 9.2,
+    "pack": "hy-factory",
+    "fallback": "expedition-factory"
+  },
+  "WorksStore": {
+    "w": 13.6,
+    "d": 8.8,
+    "h": 7.3,
+    "pack": "hy-factory",
+    "fallback": "expedition-factory"
+  },
+  "WorksPlant": {
+    "w": 10.8,
+    "d": 8,
+    "h": 14.1,
+    "pack": "hy-factory",
+    "fallback": "expedition-factory"
+  },
+  "WorksTanks": {
+    "w": 14.7,
+    "d": 6.6,
+    "h": 7.14,
+    "pack": "hy-factory",
+    "fallback": "expedition-factory"
+  },
+  "WorksOffice": {
+    "w": 10.9,
+    "d": 8.65,
+    "h": 8.31,
+    "pack": "hy-factory",
+    "fallback": "expedition-cityoffice"
+  },
+  "CitySpire": {
+    "w": 13.2,
+    "d": 13.2,
+    "h": 36.4,
+    "pack": "hy-city",
+    "fallback": "expedition-citytower"
+  },
+  "CityClock": {
+    "w": 12.7,
+    "d": 12.7,
+    "h": 34.8,
+    "pack": "hy-city",
+    "fallback": "expedition-citytower"
+  },
+  "CityCourt": {
+    "w": 17.6,
+    "d": 9.6,
+    "h": 12.2,
+    "pack": "hy-city",
+    "fallback": "expedition-b06"
+  },
+  "CityFlats": {
+    "w": 16.8,
+    "d": 9.4,
+    "h": 12.1,
+    "pack": "hy-city",
+    "fallback": "expedition-b06"
+  },
+  "CityOffice": {
+    "w": 12.2,
+    "d": 9.2,
+    "h": 11.6,
+    "pack": "hy-city",
+    "fallback": "expedition-cityoffice"
+  },
+  "CityStore": {
+    "w": 8.8,
+    "d": 7.7,
+    "h": 5.2,
+    "pack": "hy-city",
+    "fallback": "expedition-cityshop"
+  },
+  "CityCafe": {
+    "w": 8.2,
+    "d": 7.1,
+    "h": 5.14,
+    "pack": "hy-city",
+    "fallback": "expedition-cityshop"
+  },
+  "CityCorner": {
+    "w": 11.2,
+    "d": 9.2,
+    "h": 9.1,
+    "pack": "hy-city",
+    "fallback": "expedition-cityoffice"
+  }
+};
+  const DISTRICT_ANCHORS = {
+    'village-command':'TownHall','village-house':'TownHome','village-flat':'TownInn',
+    'village-warehouse':'TownBarn','village-shop':'TownMarket','village-office':'TownClinic',
+    'east-house':'TownCottage','east-tower':'CityClock','east-warehouse':'WorksDepot','east-factory':'WorksHall',
+    'city-tower-a':'CitySpire','city-tower-b':'CityClock','city-apartment-a':'CityCourt',
+    'city-apartment-b':'CityFlats','city-office':'CityOffice','city-shop-a':'CityStore','city-shop-b':'CityCafe',
+    'factory-workshop':'WorksHall','factory-warehouse':'WorksDepot',
+  };
+  // The underlying world keeps the old road samples (they seed persistent
+  // anchors). Only every second line is paved through the large urban blocks.
+  function districtRoadEnabled(cx,cy,axis) {
+    const id=roadRegionAtChunk(cx,cy);
+    if(!DISTRICT_BOUNDS[id]||id==='rural'&&cx>=-3)return true;
+    if(id==='town'&&axis==='y')return cx%2===1;
+    if(id==='rural'&&axis==='y')return cx%2===0;
+    // Long commercial fronts with cross streets at 51.2 m and avenues at 34.1 m.
+    if(id==='city'&&axis==='y')return cx%3===0;
+    return ((axis==='x'?cy:cx)&1)===0;
+  }
+  function neighborhood(seed,region,placed,occupied) {
+    const d=ORIGINAL_BOUNDS[region.id];
+    if(!d)return;
+    const city=region.id==='city', segments=[];
+    // A cross street in the adjoining district can end at this block's edge.
+    for(let x=d.x0-256;x<=d.x1;x+=256)for(let y=d.y0-256;y<=d.y1;y+=256){
+      const cx=x/256,cy=y/256;
+      if(x>=d.x1||!chunkHasRoads(cx,cy))continue;
+      if(districtRoadEnabled(cx,cy,'x'))segments.push({from:{x,y:edgeRoadY(seed,x,cy)},to:{x:x+256,y:edgeRoadY(seed,x+256,cy)}});
+      if(districtRoadEnabled(cx,cy,'y'))segments.push({from:{x:edgeRoadX(seed,y,cx),y},to:{x:edgeRoadX(seed,y+256,cx),y:y+256}});
+    }
+    // Keep the former positions of NPCs, vehicles, services and all persisted loot.
+    // Place complete buildings in descending order of area, without shrinking doors.
+    const fixed=occupied.filter(a=>!DISTRICT_ANCHORS[a.id]);
+    const anchors=placed.filter(a=>DISTRICT_ANCHORS[a.id]);
+    const types=Object.keys(DISTRICT_PARTS).filter(key=>DISTRICT_PARTS[key].pack==='hy-'+region.id);
+    const area=key=>DISTRICT_PARTS[key].w*DISTRICT_PARTS[key].d;
+    const queue=anchors.map(a=>[DISTRICT_ANCHORS[a.id],a]);
+    for(const k of types)if(!queue.some(([key])=>key===k))queue.push([k,null]);
+    queue.sort((a,b)=>area(b[0])-area(a[0]));
+    const sites=[];
+    for(let x=d.x0+64;x<=d.x1-64;x+=city?12:20)for(let y=d.y0+64;y<=d.y1-64;y+=city?12:20){
+      if(!districtContains(region.id,x,y,60,50))continue;
+      const near=segments.filter(r=>Math.abs(r.from.x-x)<510&&Math.abs(r.from.y-y)<510);
+      const distance=Math.min(...near.map(r=>segmentDistance(x,y,r)));
+      if(distance>=93)sites.push({x,y,near,rank:hashParts([seed,region.id,x,y])});
+    }
+    const cache=new Map();
+    function fit(part,anchor){
+      const {w,d:depth,fallback}=DISTRICT_PARTS[part];
+      const box={w:w*15,h:depth*15};
+      if(!cache.has(part)){
+        const slots=[];
+        for(const site of sites){
+          const {x,y,near}=site;
+          if(x-box.w/2<d.x0+12||x+box.w/2>d.x1-12||y-box.h/2<d.y0+12||y+box.h/2>d.y1-12)continue;
+          if(x+box.w/2+18>=d.x1||!districtContains(region.id,x,y,box.w/2+18,box.h/2+18))continue;
+          // Most new street sections are straight. Test their AABBs first.
+          let clear=Infinity;
+          for(const r of near){
+            const a=r.from,b=r.to;
+            if(a.x===b.x||a.y===b.y){
+              const dx=Math.max(0,a.x-x-box.w/2,x-b.x-box.w/2);
+              const dy=Math.max(0,a.y-y-box.h/2,y-b.y-box.h/2);
+              clear=Math.min(clear,Math.sqrt(dx*dx+dy*dy));
+            }else clear=Math.min(clear,boxRoadDistance(box,x,y,[r]));
+            if(clear<53)break;
+          }
+          if(clear>=53)slots.push({...site,clear});
+        }
+        // A rejected lot never becomes free during this placement pass.
+        slots.sort((a,b)=>((a.rank>>>0)%271-(b.rank>>>0)%271)*.049+a.clear-b.clear);
+        cache.set(part,slots);
+      }
+      let best=null,score=Infinity;
+      const options=cache.get(part);
+      for(let i=anchor?0:(options.next||0);i<options.length;i++){
+        const site=options[i];
+        if(!anchor)options.next=i+1;
+        const {x,y,rank,clear}=site;
+        const n=anchor?Math.hypot(x-anchor.x,y-anchor.y):((rank>>>0)%271)*.049+clear;
+        if(n>=score)continue;
+        if(fixed.some(o=>Math.abs(x-o.x)<(o.box.w+box.w)*.5+33&&Math.abs(y-o.y)<(o.box.h+box.h)*.5+33))continue;
+        best=site;score=n;
+        if(!anchor)break;
+      }
+      if(!best)return false;
+      const {x,y,rank,clear}=best;
+      const item=anchor||{id:region.id+'-lot-'+x+'-'+y,asset:fallback,part,angle:rank&1?0:Math.PI,scale:1};
+      Object.assign(item,{x,y,scale:1,box,cover:{w,h:depth},radius:Math.hypot(box.w,box.h)*.5,
+        coverRadius:Math.min(box.w,box.h)*.5,roadClear:round2(clear),clear:round2(clear),
+        chunk:chunkKey(chunkCoord(x),chunkCoord(y)),z:round2(terrainHeight(x,y,seed))});
+      if(!anchor)placed.push(item);
+      fixed.push(item);
+      return true;
+    }
+    for(const [part,anchor] of queue){
+      if(!fit(part,anchor)&&anchor)throw new Error('No building lot for '+anchor.id);
+    }
+    const cycle=city?['CityCorner','CityStore','CityCafe','CityCourt','CityCafe','CityStore','CityFlats','CityOffice']:
+      ['WorksStore','WorksTanks','WorksHall','WorksPlant','WorksOffice','WorksDepot'];
+    // Fill street frontages, then exhaust smaller corner lots without shrinking any shell.
+    const infill=city?['CityCorner','CityStore','CityCafe']:['WorksOffice','WorksTanks','WorksStore'];
+    for(const order of [cycle,infill]){
+      let added;
+      do {
+        added=false;
+        for(const part of order)if(fit(part,null))added=true;
+      } while(added);
+    }
+  }
+
+  const ROAD_REGIONS = new Set(['rural', 'city', 'factory', 'infected']);
   function roadRegionAtChunk(cx, cy) {
+    if(districtContains('town',cx*256,cy*256))return 'town';
     for (const region of OUTER_REGIONS) {
       if (!ROAD_REGIONS.has(region.id)) continue;
+      const district=DISTRICT_BOUNDS[region.id];
+      if(district&&districtContains(region.id,cx*256,cy*256))return region.id;
       if (Math.abs(cx - region.chunk[0]) <= 1 && Math.abs(cy - region.chunk[1]) <= 1) return region.id;
     }
     return null;
@@ -534,8 +976,269 @@
   // 八类地区：基地与小镇沿用核心图，六类外围地区按区块落点。
   const CORE_REGIONS = Object.freeze([
     { id: 'base', name: '玩家基地', biome: 'core', rect: { x0: 220, x1: 560, y0: 650, y1: 900 } },
-    { id: 'town', name: '小镇', biome: 'core', rect: { x0: 1100, x1: 1440, y0: 600, y1: 900 } },
+    { id: 'town', name: '小镇', biome: 'core', rect: { x0: 920, x1: 1932, y0: 58, y1: 1422 } },
   ]);
+  // Authored airfield at the existing expedition military site. All coordinates are game units.
+  // Roads, markings, occupied footprints and streamed props share this layout.
+  const AIRFIELD_ASSET_PREFIX = 'expedition-airfield-';
+  const MILITARY_AREA = Object.freeze({ x0: -384, x1: 1968, y0: -2240, y1: -64 });
+  const AIRFIELD_PERIMETER = [
+    [-352,-1856],[-138,-2184],[1572,-2184],[1912,-1856],
+    [1912,-320],[1680,-128],[-106,-128],[-352,-328],
+  ];
+  const AIRFIELD_SURFACES = [];
+  const airfieldRect = (kind,x0,y0,x1,y1) => AIRFIELD_SURFACES.push({
+    kind, points:[[x0,y0],[x1,y0],[x1,y1],[x0,y1]], bounds:{x0,y0,x1,y1},
+  });
+  function airfieldStrip(kind,points,width) {
+    for (let i=1;i<points.length;i++) {
+      const [x0,y0]=points[i-1], [x1,y1]=points[i];
+      const length=Math.hypot(x1-x0,y1-y0);
+      const dx=(y1-y0)/length*width/2, dy=-(x1-x0)/length*width/2;
+      const polygon=[[x0+dx,y0+dy],[x1+dx,y1+dy],[x1-dx,y1-dy],[x0-dx,y0-dy]];
+      AIRFIELD_SURFACES.push({kind,points:polygon,bounds:{
+        x0:Math.min(...polygon.map(p=>p[0])),x1:Math.max(...polygon.map(p=>p[0])),
+        y0:Math.min(...polygon.map(p=>p[1])),y1:Math.max(...polygon.map(p=>p[1])),
+      }});
+    }
+  }
+  function airfieldRoad(points,width=58) {
+    airfieldStrip('road',points,width);
+    const r=width/2;
+    for (const [x,y] of points.slice(1,-1)) {
+      const disc=Array.from({length:16},(_,i)=>[x+r*Math.cos(i*Math.PI/8),y+r*Math.sin(i*Math.PI/8)]);
+      AIRFIELD_SURFACES.push({
+        kind:'road',points:disc,bounds:{x0:x-r,x1:x+r,y0:y-r,y1:y+r},
+      });
+    }
+  }
+  airfieldRoad([[-280,-1700],[-120,-2015],[310,-2040],[1460,-2040],[1800,-1800],[1830,-483],[1758,-268],[1700,-254],[1550,-254],[130,-235],[-267,-460],[-270,-1700]]);
+  airfieldRoad([[-290,-1344],[1828,-1344]],74);
+  airfieldRoad([[-286,-890],[1828,-890]],66);
+  airfieldRoad([[288,-1990],[288,-1344],[288,-1060],[288,-890],[288,-754]]);
+  airfieldRoad([[1018,-2038],[1018,-1960]],56);
+  airfieldRoad([[1488,-1970],[1488,-1344],[1488,-1060],[1488,-890]]);
+  airfieldRoad([[920,0],[920,-615],[786,-737],[786,-890]],72);
+  airfieldRoad([[1550,0],[1550,-235],[1550,-451],[1680,-574],[1827,-574]],66);
+  airfieldRoad([[-215,-713],[597,-713],[676,-800],[676,-889]],49);
+  airfieldRoad([[-191,-530],[548,-530],[710,-410],[918,-410]],48);
+  airfieldRoad([[503,-710],[503,-410],[595,-311],[918,-311]],48);
+  airfieldRoad([[920,-564],[1110,-480],[1737,-480],[1800,-574]],49);
+  airfieldRoad([[1260,-684],[1000,-684],[920,-612]],48);
+  airfieldRoad([[1050,-892],[1050,-686],[1110,-621],[1730,-621]],48);
+  // Canal at the south frontage, with two connected deck crossings.
+  // The same bank profiles drive the water mesh, minimap and terrain depression.
+  const airfieldBanks = [
+    [[-342,-268,5],[-285,-200,22],[-211,-152,24],[-142,-102,18],[-55,-78,25],
+     [53,-91,17],[139,-87,21],[255,-67,16],[345,-80,21],[433,-96,15],[553,-74,24],
+     [660,-86,19],[767,-69,22],[852,-83,22],[990,-83,22],[1120,-71,20],[1216,-94,17],
+     [1310,-81,26],[1432,-70,16],[1494,-83,22],[1615,-83,22],[1680,-67,19],[1822,-79,2]],
+    [[-174,-125,4],[-123,-67,14],[-40,-40,7],[46,-42,9],[111,-56,7],[157,-84,4]],
+    [[310,-77,4],[359,-48,9],[428,-43,7],[480,-52,10],[542,-75,5]],
+  ];
+  for (const bank of airfieldBanks) for(let i=1;i<bank.length;i++){
+    const [a,b,r]=bank[i-1], [x,y,w]=bank[i];
+    AIRFIELD_SURFACES.push({kind:'drain',points:[[a,b-r],[x,y-w],[x,y+w],[a,b+r]],
+      bounds:{x0:a,y0:Math.min(b-r,y-w),x1:x,y1:Math.max(b+r,y+w)}});
+  }
+  for (const x of [920,1550]) {
+    airfieldRect('bridge',x-39,-115,x+39,-49);
+    airfieldRect('white',x-35,-113,x-32,-51);
+    airfieldRect('white',x+32,-113,x+35,-51);
+  }
+  airfieldRect('apron',332,-1830,1675,-1366);
+  airfieldRect('apron',-223,-1872,250,-1380);
+  airfieldRect('apron',1116,-833,1748,-532);
+  airfieldRect('apron',1068,-448,1710,-262);
+  airfieldRect('apron',601,-700,970,-553);
+  airfieldRect('runway',-279,-1231,1824,-1007);
+  for (const y of [-1213,-1025]) airfieldRect('white',-261,y-2,1806,y+2);
+  for (let x=-190;x<1740;x+=105) airfieldRect('white',x,-1122,x+48,-1116);
+  for (const x of [-245,1716]) {
+    for (let j=0;j<10;j++) airfieldRect('white',x,-1204+j*17,x+49,-1197+j*17);
+    airfieldRect('white',x+62,-1186,x+96,-1179);
+    airfieldRect('white',x+62,-1062,x+96,-1055);
+  }
+  for (const x of [30,466,913,1306,1580]) {
+    for (const y of [-1182,-1056]) airfieldRect('white',x,y,x+48,y+5);
+  }
+  for (const x of [27,287,755,1150,1488,1688]) {
+    const north=[[x-39,-1344],[x,-1301],[x,-1233]];
+    const south=[[x,-1006],[x,-939],[x+39,-890]];
+    airfieldRoad(north,58); airfieldRoad(south,58);
+    airfieldStrip('yellow',north,4); airfieldStrip('yellow',south,4);
+  }
+  airfieldStrip('yellow',[[342,-1396],[1660,-1396]],4);
+  // Turning arcs and bay outlines are rendered in the existing paint batches.
+  const arc=(kind,x,y,rx,ry,start,end,width=2)=>{
+    const points=Array.from({length:17},(_,i)=>{
+      const a=start+(end-start)*i/16;
+      return [x+rx*Math.cos(a),y+ry*Math.sin(a)];
+    });
+    airfieldStrip(kind,points,width);
+  };
+  for (const x of [411,644,877,1110,1343,1576]) {
+    arc('yellow',x,-1491,94,91,0,Math.PI);
+    for (const edge of [x-94,x+94]) airfieldRect('yellow',edge-1,-1564,edge+1,-1491);
+  }
+  for (const y of [-1344,-890]) {
+    for (const x of [-226,83,349,607,904,1190,1470,1720]) airfieldRect('yellow',x,y-1,x+106,y+1);
+  }
+  for(const [x,y] of [[430,-636],[430,-588]]) arc('white',x,y,13,13,0,Math.PI*2,1.25);
+  arc('white',430,-612,8,8,0,Math.PI*2,1.25);
+  for (let i=0;i<6;i++) {
+    const x=411+i*233;
+    airfieldStrip('yellow',[[x,-1396],[x,-1478],[x-32,-1510]],4);
+    airfieldRect('yellow',x-38,-1514,x+18,-1510);
+  }
+  for (const x of [1194,1373,1555]) for (const y of [-772,-581]) {
+    const ring=Array.from({length:25},(_,i)=>{
+      const a=i*Math.PI/12; return [x+51*Math.cos(a),y+51*Math.sin(a)];
+    });
+    airfieldStrip('yellow',ring,4.0);
+    airfieldRect('yellow',x-20,y-27,x-15,y+27);
+    airfieldRect('yellow',x+15,y-27,x+20,y+27);
+    airfieldRect('yellow',x-20,y-2,x+20,y+2);
+  }
+  airfieldRect('court',384,-676,475,-551);
+  for (const x of [390,469]) airfieldRect('white',x-1,-670,x+1,-555);
+  for (const y of [-669,-612,-557]) airfieldRect('white',391,y-1,468,y+1);
+  for (let i=0;i<12;i++) {
+    const x=1105+i*45;
+    airfieldRect('yellow',x,-411,x+2,-353);
+    airfieldRect('yellow',x,-344,x+2,-286);
+  }
+
+  function airfieldContains(x,y) {
+    let inside=false;
+    for (let i=0,j=AIRFIELD_PERIMETER.length-1;i<AIRFIELD_PERIMETER.length;j=i++) {
+      const [ax,ay]=AIRFIELD_PERIMETER[i], [bx,by]=AIRFIELD_PERIMETER[j];
+      if ((ay>y)!==(by>y) && x<(bx-ax)*(y-ay)/(by-ay)+ax) inside=!inside;
+    }
+    return inside;
+  }
+  function airfieldSurfaceAt(x,y,margin=0) {
+    if (x<MILITARY_AREA.x0-margin||x>MILITARY_AREA.x1+margin||
+        y<MILITARY_AREA.y0-margin||y>20+margin) return false;
+    return AIRFIELD_SURFACES.some(({kind,bounds:b,points})=>{
+      if (kind==='white'||kind==='yellow'||x<b.x0-margin||x>b.x1+margin||y<b.y0-margin||y>b.y1+margin) return false;
+      for (let i=0;i<points.length;i++) {
+        const [ax,ay]=points[i], [bx,by]=points[(i+1)%points.length];
+        if ((bx-ax)*(y-ay)-(by-ay)*(x-ax)<-margin*Math.hypot(bx-ax,by-ay)) return false;
+      }
+      return true;
+    });
+  }
+  function airfieldGrade(x,y) {
+    const {x0,x1,y0,y1}=MILITARY_AREA;
+    return Math.max(0,Math.min(1,(x-x0+36)/70,(x1-x+36)/70,(y-y0+36)/70,(y1-y+92)/86));
+  }
+  function airfieldCanalDepth(x,y) {
+    if (x<-342||x>1822||y<-292||y>-22) return 0;
+    let bank=0;
+    for (const profile of airfieldBanks) for (let i=1;i<profile.length;i++) {
+      const [a,b,r]=profile[i-1], [end,c,w]=profile[i];
+      if (x<a||x>end) continue;
+      const t=(x-a)/(end-a);
+      const edge=Math.abs(y-b-(c-b)*t)-(r+(w-r)*t);
+      bank=Math.max(bank,Math.min(1,1-edge/13));
+      break;
+    }
+    const approaches=Math.max(0,Math.min(1,(Math.abs(x-920)-39)/13,(Math.abs(x-1550)-39)/13));
+    return 14*bank*approaches;
+  }
+  const AIRFIELD_FEATURES = [];
+  function airfieldMember(id,asset,x,y,w,h,extra={}) {
+    AIRFIELD_FEATURES.push({id,asset,x,y,span:[w,h],...extra});
+  }
+  const airfieldNew = (id,asset,x,y,w,h,extra={}) =>
+    airfieldMember(id,AIRFIELD_ASSET_PREFIX+asset,x,y,w,h,extra);
+  for (const [i,x] of [496,793,1090].entries()) {
+    airfieldNew('airfield-hangar-'+i,'hangar',x,-1699,14,12,{wallShell:true});
+  }
+  airfieldNew('airfield-east-maintenance','maintenance',1525,-1693,17,11,{wallShell:true});
+  airfieldNew('airfield-tower','tower',902,-792,5.3,5.2,{blocked:true});
+  airfieldNew('airfield-radome','radome',1018,-1973,7.4,7.4,{blocked:true});
+  airfieldNew('airfield-dish-west','dish',1260,-1983,5.8,5.8,{blocked:true,angle:.23});
+  airfieldNew('airfield-dish-east','dish',1369,-1954,5.8,5.8,{blocked:true,angle:-.35});
+  airfieldNew('airfield-mast-north','mast',1494,-1924,2.6,2.6,{blocked:true});
+  airfieldNew('airfield-mast-south','mast',615,-773,2.6,2.6,{blocked:true});
+  airfieldNew('airfield-tank-west','fuel',-133,-1733,6.1,6.1,{blocked:true});
+  airfieldNew('airfield-tank-east','fuel',-23,-1733,6.1,6.1,{blocked:true});
+  airfieldMember('military-command','expedition-b03',750,-681,10,8.7,{scale:1.42,blocked:true});
+  airfieldMember('military-armory','expedition-b02',1186,-332,12,6.2,{scale:2.15,blocked:true});
+  airfieldMember('military-guard-post',AIRFIELD_ASSET_PREFIX+'gatehouse',837,-215,3.4,3.1,{station:true,blocked:true});
+  airfieldMember('military-arch','expedition-arch',773,-169,3.45,.58,{passable:true});
+  airfieldMember('airfield-guard-two',AIRFIELD_ASSET_PREFIX+'gatehouse',1635,-195,3.4,3.1,{blocked:true});
+  airfieldMember('military-bay-a','expedition-parking-bay',1323,-320,1.71,3.09,{passable:true,assembly:"bay-a"});
+  airfieldMember('military-bay-b','expedition-parking-bay',1425,-320,1.71,3.09,{passable:true,assembly:"bay-b"});
+  airfieldMember('military-humvee','expedition-humvee-hy3d',1323,-320,2.56,4.93,{assembly:"bay-a"});
+  airfieldMember('military-hstvl','expedition-hstvl-hy3d',1425,-320,2.58,6.9,{assembly:"bay-b"});
+  airfieldMember('military-patrol-a','expedition-npc-patrol',853,-264,.92,.4,{blocked:true,faction:'ally'});
+  airfieldMember('military-patrol-b','expedition-npc-patrol',764,-774,.92,.4,{blocked:true,faction:'ally'});
+  airfieldMember('military-sign-a','expedition-marker',817,-154,.8,.55,{blocked:true});
+  airfieldMember('airfield-apache-a','apache',1555,-772,9.5,10.4,{angle:Math.PI});
+  airfieldMember('airfield-apache-b','apache',1555,-581,9.5,10.4,{angle:Math.PI});
+  for (const [i,x] of [411,644,877,1110,1343,1576].entries()) {
+    airfieldNew('airfield-aircraft-'+i,'aircraft',x,-1495,9.9,11.2,{angle:Math.PI,blocked:true});
+  }
+  for (const [i,[x,y]] of [[-88,-631],[113,-631],[285,-631],[-88,-462],[113,-462],[285,-462],[-95,-342],[101,-342],[309,-339]].entries()) {
+    airfieldNew('airfield-barracks-'+i,'barracks',x,y,9.42,5.67,{angle:i===8?Math.PI/2:0,blocked:true});
+  }
+  for (const [i,[x,y]] of [[85,-1531],[196,-1694],[54,-1956],[475,-1950],[673,-1969],[1644,-1910],[1769,-1515],[1674,-324],[1471,-212],[615,-341]].entries()) {
+    airfieldNew('airfield-service-'+i,'service',x,y,7.02,5.58,{angle:i%2?Math.PI/2:0,blocked:true});
+  }
+  for (const [i,[x,y]] of [[104,-1616],[0,-1510],[1608,-410],[1704,-426],[1484,-368],[1134,-407],[1700,-1603],[1308,-1760],[344,-1764]].entries()) {
+    airfieldNew('airfield-cargo-'+i,'cargo',x,y,3.1,2.2,{angle:i%2?Math.PI/2:0,blocked:true});
+  }
+  for (const [i,[x,y]] of [[-146,-1602],[-82,-1463],[172,-1435],[430,-340],[576,-586],[1101,-192],[1742,-699]].entries()) {
+    airfieldNew('airfield-workshop-'+i,'service',x,y,7.02,5.58,{angle:i===6?Math.PI/2:0,blocked:true});
+  }
+  for(const [i,[x,y]] of [[-174,-1817],[-97,-1817],[-40,-1600],[36,-1659],[113,-1802],[197,-1802],
+     [-186,-1466],[-169,-1409],[43,-1440],[165,-1520],[785,-1915],[1261,-1702],[1336,-1814],
+     [1182,-407],[1244,-407],[1324,-410],[1390,-412],[1484,-307],[1530,-411],[1573,-317]].entries()){
+    airfieldNew('airfield-pallet-'+i,'cargo',x,y,3.1,2.2,{blocked:true});
+  }
+  for (const [i,[x,y]] of AIRFIELD_PERIMETER.entries()) {
+    const [ex,ey]=AIRFIELD_PERIMETER[(i+1)%AIRFIELD_PERIMETER.length];
+    const length=Math.hypot(ex-x,ey-y), angle=Math.atan2(ey-y,ex-x);
+    const ranges=y===-128&&ey===-128?[[x,1598],[1502,968],[872,ex]]:null;
+    const sections=ranges?ranges.map(([a,b])=>[a,y,b,y]):[[x,y,ex,ey]];
+    let n=0;
+    for (const [sx,sy,tx,ty] of sections) {
+      const count=Math.ceil(Math.hypot(tx-sx,ty-sy)/140);
+      for (let k=0;k<count;k++) {
+        const t=(k+.5)/count, segment=Math.hypot(tx-sx,ty-sy)/count;
+        airfieldNew('airfield-wall-'+i+'-'+n++,'wall',sx+(tx-sx)*t,sy+(ty-sy)*t,segment/15,.88,
+          {angle,blocked:true,assembly:"perimeter",stretch:segment/15/8});
+      }
+    }
+    airfieldNew('airfield-perimeter-tower-'+i,'guard-tower',x,y,3.7,3.7,{angle,blocked:true,assembly:"perimeter"});
+    if(length>1200 && y!==-128) {
+      airfieldNew('airfield-perimeter-watch-'+i,'guard-tower',(x+ex)/2,(y+ey)/2,3.7,3.7,{angle,blocked:true,assembly:"perimeter"});
+    }
+  }
+  for (const x of [872,968,1502,1598]) {
+    airfieldNew('airfield-gate-pier-'+x,'guard-tower',x,-128,2,2,{scale:.55,blocked:true,assembly:"perimeter"});
+  }
+
+  function militaryAirfieldLayout(seed,region) {
+    const members=region.members.map(item=>{
+      const {x,y,span:[w,h]}=item;
+      const point=chunkOf(x,y);
+      return {...item, span:{w,h}, z:round2(terrainHeight(x,y,seed)), cover:item.blocked?{w,h}:null,
+        box:{w:w*15,h:h*15}, radius:Math.hypot(w,h)*7.5,
+        chunk:chunkKey(point.cx,point.cy)};
+    });
+    const crates=[[1068,-505],[-156,-530]].map(([x,y],i)=>({
+      id:'military-crate-'+(i+1),x,y,name:'军事基地物资箱',chunk:chunkKey(chunkCoord(x),chunkCoord(y)),
+    }));
+    const station=members.find(item=>item.station);
+    return {id:region.id,name:region.name,biome:region.biome,chunk:region.chunk,area:MILITARY_AREA,members,crates,missing:[],
+      station:{id:'military-station',x:station.x,y:station.y,asset:station.asset,name:region.name}};
+  }
+
+
   const OUTER_REGIONS = Object.freeze([
     {
       id: 'rural', name: '农村', biome: 'grassland', chunk: [-2, 2], crates: 2,
@@ -586,24 +1289,7 @@
     },
     {
       id: 'military', name: '军事基地', biome: 'wilds', chunk: [3, -2], crates: 2,
-      members: [
-        { id: 'military-command', asset: 'expedition-b03', scale: 1.6, cover: [8.0, 6.5], far: true },
-        { id: 'military-armory', asset: 'expedition-b02', scale: 2.4, cover: [12.0, 3.7], far: true },
-        { id: 'military-guard-post', asset: 'expedition-kiosk', cover: [1.92, 1.18], station: true },
-        // 拱门净宽 2.43m、净高 2.35m，人物可正常穿过：只给两根柱子推碰撞盒，门洞保持可走。
-        { id: 'military-arch', asset: 'expedition-arch', span: [3.45, 0.58], pillars: [[-1.46, 0.62, 0.66], [1.46, 0.62, 0.66]] },
-        // 停车位是地面标线，标 passable 不参与碰撞；span 给真实占地（1.71×3.09m），
-        // 否则落点按默认 1.2m 方块算，标线会贴到路肩上。
-        { id: 'military-bay-a', asset: 'expedition-parking-bay', passable: true, span: [1.71, 3.09] },
-        { id: 'military-bay-b', asset: 'expedition-parking-bay', passable: true, span: [1.71, 3.09] },
-        // 混元悍马（sidecar 包内已有）：2.56×2.05×4.93m。
-        { id: 'military-humvee', asset: 'expedition-humvee-hy3d', cover: [2.56, 4.93] },
-        // 混元 HSTV-L（sidecar 包内已有）：2.58×2.18×6.90m，长轴沿模型 Z。
-        { id: 'military-hstvl', asset: 'expedition-hstvl-hy3d', cover: [2.58, 6.90] },
-        { id: 'military-patrol-a', asset: 'expedition-npc-patrol', cover: [0.92, 0.4] },
-        { id: 'military-patrol-b', asset: 'expedition-npc-patrol', cover: [0.92, 0.4] },
-        { id: 'military-sign-a', asset: 'expedition-marker', cover: [0.8, 0.55] },
-      ],
+      members: AIRFIELD_FEATURES,
     },
     {
       id: 'wasteland', name: '荒野区', biome: 'wilds', chunk: [18, 3], crates: 2,
@@ -644,6 +1330,10 @@
   // 地区落点：一个地区占 3×3 区块（避开核心图与外圈河道），以交互站为中心聚落，
   // 落点必须满足「不压路、不互相重叠、都在区块内」，保证每处都能实际走到。
   function regionArea(region) {
+    return DISTRICT_BOUNDS[region.id]||anchorArea(region);
+  }
+  function anchorArea(region) {
+    if (region.id === 'military') return MILITARY_AREA;
     const [cx, cy] = region.chunk;
     return {
       x0: (cx - 1) * CHUNK_SIZE, y0: (cy - 1) * CHUNK_SIZE,
@@ -653,7 +1343,8 @@
   function regionLayout(seed, regionId) {
     const region = OUTER_REGIONS.find(item => item.id === regionId);
     if (!region) return null;
-    const area = regionArea(region);
+    if (region.id === 'military') return militaryAirfieldLayout(seed,region);
+    const area = anchorArea(region);
     const center = { x: region.chunk[0] * CHUNK_SIZE + CHUNK_SIZE / 2, y: region.chunk[1] * CHUNK_SIZE + CHUNK_SIZE / 2 };
     const roads = [];
     for (let cy = region.chunk[1] - 1; cy <= region.chunk[1] + 1; cy++) {
@@ -738,26 +1429,41 @@
       if (!item) { missing.push(id); continue; }
       crates.push({ id, x: item.x, y: item.y, name: `${region.name}物资箱`, chunk: item.chunk });
     }
+    neighborhood(seed,region,placed,occupied);
+    extendDistrict(seed,region.id,placed,occupied);
     return {
-      id: region.id, name: region.name, biome: region.biome, chunk: region.chunk, area,
+      id: region.id, name: region.name, biome: region.biome, chunk: region.chunk, area:regionArea(region),
       members: placed, crates, missing,
       station: stationItem
         ? { id: `${region.id}-station`, x: stationItem.x, y: stationItem.y, asset: stationItem.asset, name: region.name }
         : null,
     };
   }
-  function outerRegionLayouts(seed) { return OUTER_REGIONS.map(region => regionLayout(seed, region.id)); }
+  // 复用最近一次布局。小镇南街只参与流式索引，不重复创建核心区站点。
+  let latestLayout;
+  function streamLayouts(seed){
+    if(latestLayout?.seed!==(seed>>>0)){
+      const regions=OUTER_REGIONS.map(region=>regionLayout(seed,region.id));
+      const south={id:'town',name:'小镇',area:EXTENSIONS.town,members:[],crates:[]};
+      extendDistrict(seed,'town',south.members,[]);
+      latestLayout={seed:seed>>>0,regions,south,all:[...regions,south]};
+    }
+    return latestLayout;
+  }
+  function townExtension(seed){return streamLayouts(seed).south;}
+  function outerRegionLayouts(seed){return streamLayouts(seed).regions;}
   const regionIndexCache = new Map();
   function outerRegionIndex(seed) {
     const cacheKey = seed >>> 0;
     if (regionIndexCache.has(cacheKey)) return regionIndexCache.get(cacheKey);
     const index = new Map();
-    for (const layout of outerRegionLayouts(seed)) {
+    for (const layout of streamLayouts(seed).all) {
       for (const member of layout.members) {
         if (!index.has(member.chunk)) index.set(member.chunk, []);
         index.get(member.chunk).push({ ...member, region: layout.id, regionName: layout.name });
       }
     }
+    if(regionIndexCache.size>=2)regionIndexCache.clear();
     regionIndexCache.set(cacheKey, index);
     return index;
   }
@@ -768,7 +1474,7 @@
     const cacheKey = seed >>> 0;
     if (occupancyCache.has(cacheKey)) return occupancyCache.get(cacheKey);
     const list = [];
-    for (const layout of outerRegionLayouts(seed)) {
+    for (const layout of streamLayouts(seed).all) {
       for (const member of layout.members) {
         list.push({ id: member.id, kind: 'member', region: layout.id, x: member.x, y: member.y, box: member.box, radius: member.radius });
       }
@@ -776,15 +1482,18 @@
         list.push({ id: crate.id, kind: 'crate', region: layout.id, x: crate.x, y: crate.y, box: { w: 18, h: 18 }, radius: 9 });
       }
     }
+    if(occupancyCache.size>=2)occupancyCache.clear();
     occupancyCache.set(cacheKey, list);
     return list;
   }
   function regionAtPoint(x, y) {
+    if(districtContains('town',x,y))return CORE_REGIONS.find(r=>r.id==='town');
     for (const region of CORE_REGIONS) {
       const rect = region.rect;
       if (x >= rect.x0 && x <= rect.x1 && y >= rect.y0 && y <= rect.y1) return region;
     }
     for (const region of OUTER_REGIONS) {
+      if(DISTRICT_BOUNDS[region.id]&&!districtContains(region.id,x,y))continue;
       const area = regionArea(region);
       if (x >= area.x0 && x <= area.x1 && y >= area.y0 && y <= area.y1) return region;
     }
@@ -796,10 +1505,11 @@
     // 核心图是固定 3D 关卡（基地/村镇/河道），地貌统一记为 core，外围才用六类地貌。
     const biome = core ? 'core' : biomeV2At(seed, point.cx, point.cy);
     const region = regionAtPoint(x, y);
+    const district = region ? districtName(seed,region.id,x,y) : null;
     return {
       cx: point.cx, cy: point.cy, inCore: core, biome, biomeLabel: BIOME_LABELS[biome] || biome,
       region: region ? region.id : null,
-      regionLabel: region ? region.name : (core ? '核心区' : BIOME_LABELS[biome] || '外围'),
+      district, regionLabel: region ? region.name+(district?' · '+district:'') : (core ? '核心区' : BIOME_LABELS[biome] || '外围'),
     };
   }
 
@@ -811,6 +1521,8 @@
     emptyDelta, chunkDelta, markExplored, recordCollected, isCollected,
     validateDelta, encodeDelta, decodeDelta, migrateV1, loadDelta,
     BIOMES_V2, BIOME_LABELS, CORE_MAP, OUTER_RIVER, CORE_REGIONS, OUTER_REGIONS, OUTER_AUTHORED_IDS,
+    TOWN_BLOCKS, townExtension, districtBands, DISTRICT_PARTS, DISTRICT_ANCHORS, districtRoadEnabled, districtContains,
+    MILITARY_AREA, AIRFIELD_PERIMETER, AIRFIELD_SURFACES, airfieldContains, airfieldSurfaceAt, airfieldGrade, airfieldCanalDepth,
     inCoreChunk, biomeV2At, segmentDistance, boxRoadDistance, generateChunkExtras, regionAtChunk, regionArea, regionLayout,
     outerRegionLayouts, outerRegionIndex, outerOccupancy, regionAtPoint, locate, isOuterAuthoredId, chunkHasRoads, roadRegionAtChunk, ROAD_REGIONS,
   });

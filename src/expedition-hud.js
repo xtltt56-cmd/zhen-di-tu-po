@@ -80,7 +80,7 @@
     const { state: s, layout } = o;
     const w = 252, h = 114, x = W - 14 - w, y = H - 14 - h;
     panel(ctx, x, y, w, h);
-    label(ctx, '物资', x + 14, y + 24, 15, C.title, 'left', true);
+    label(ctx, s.atBoard ? 'B 建设  H 地堡  Lv.'+s.baseLevel : '物资 · 基地 Lv.'+s.baseLevel, x + 14, y + 24, 14, s.atBoard?C.gold:C.title, 'left', true);
     label(ctx, '第 ' + ((s.trip || 0) + 1) + ' 趟', x + w - 14, y + 24, 13, C.mint, 'right', true);
     ctx.fillStyle = '#ffffff14'; ctx.fillRect(x + 14, y + 32, w - 28, 1);
     const half = (w - 28) / 2;
@@ -118,7 +118,7 @@
     const danger = prompt.key === '!';
     const text = (danger ? '' : prompt.key + '  ') + prompt.text;
     const w = Math.min(W - 60, Math.ceil(widthOf(ctx, text, 15, true)) + 40);
-    const h = 38, x = Math.round((W - w) / 2), y = yOverride ?? (H - 14 - h - 40);
+    const h = 38, x = Math.round((W - w) / 2), y = yOverride ?? (H - 14 - h);
     panel(ctx, x, y, w, h, danger ? '#2a1310f2' : C.panel, danger ? C.warn : '#6f8f6a', 9);
     if (danger) diamond(ctx, x + 20, y + 19, 6, C.warn, '#2b0f0a');
     label(ctx, text, danger ? x + 34 : W / 2, y + 25, 15, danger ? C.warn : '#f1f7d9', danger ? 'left' : 'center', true, w - (danger ? 48 : 28));

@@ -42,7 +42,7 @@
     return null;
   }
   const vehicleFootprints=Object.fromEntries(
-    ['apc','t90m','hstv','humvee','m1','bmpt','apache','police','truck'].map(type=>[type,global.SceneScale.hull(type)])
+    ['apc','t90m','hstv','humvee','m1','bmpt','apache','police','truck','civil-sedan','civil-humvee'].map(type=>[type,global.SceneScale.hull(type)])
   );
   function isAirborne(vehicle,player){
     return !!(vehicle?.airborne&&!vehicle.dead&&

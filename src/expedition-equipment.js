@@ -21,6 +21,10 @@ const entries=Object.freeze(raw.map((x,i)=>Object.freeze({
  spare:x[6]??0,power:x[7]??0,delay:x[8]??0,speed:x[9]??0
 })));
 const gren=6;
+// This runtime's existing full selector grants every catalog entry. Derive
+// possession from that grant, never from the current slot or remaining ammo.
+// When loadout selection is added, publish its explicit carried IDs here.
+const legacyEquipmentIds=Object.freeze(entries.map(entry=>entry.id));
 const amount=(value,fallback,max)=>Number.isInteger(value)&&value>=0?Math.min(value,max):fallback;
 function initial(p,saved){
  const startAmmo=p.ammo.slice(0,6),startReserve=p.reserve.slice(0,6); let startGren=p.grenades;
@@ -30,6 +34,7 @@ function initial(p,saved){
  p.reserve=entries.map((e,i)=>i===gren||e.kind==='melee'?0:amount(saved?.reserve?.[i],i<6?startReserve[i]:e.spare,999));
  p.weapon=amount(saved?.selected,0,entries.length-1);p.reload=0;p.reloadWeapon=null;p.reloadTotal=0;
  p.expeditionEquipment=true;
+ p.ownedEquipmentIds=legacyEquipmentIds;
 }
 function save(p){
  if(!p?.expeditionEquipment)return null;

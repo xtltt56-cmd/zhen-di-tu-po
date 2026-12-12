@@ -1,0 +1,44 @@
+.home-panel{box-sizing:border-box;width:min(840px,96vw);max-height:min(760px,93dvh);padding:0;margin:auto;background:#102526;color:#f0ead9;border:1px solid #67837a;border-radius:16px;box-shadow:0 22px 90px #0009;font:15px/1.5 "Microsoft YaHei",sans-serif;text-align:left;overflow:hidden}
+.home-panel[open]{display:flex;flex-direction:column}
+.home-panel::backdrop{background:#041213bf;backdrop-filter:blur(4px)}
+.home-panel header,.home-panel nav,.home-panel footer{display:flex;align-items:center;gap:8px;padding:14px 24px;background:#132e30}
+.home-panel header{justify-content:space-between}
+.home-panel h2,.home-panel h3{margin:5px 0;font-weight:700;line-height:1.4}
+.home-panel h2{font-size:24px;color:#ffe0a0}
+.home-panel h3{font-size:17px;margin-top:11px}
+.home-panel small,.home-panel strong{color:#9cdeca}
+.home-panel nav{padding-block:0;border-bottom:1px solid #496561}
+.home-panel button,.home-panel input{appearance:auto;background:#254543;color:#fff8de;font:inherit;border:1px solid #577770;border-radius:7px;padding:8px 16px;cursor:pointer;margin:2px 6px 2px 0}
+.home-panel input{width:84px}
+.home-panel button:hover:enabled{background:#45645b}
+.home-panel button:disabled{cursor:default;opacity:.54}
+.home-panel button:focus-visible{outline:2px solid #ffcf72;outline-offset:1px}
+.home-panel nav button{background:none;border:none;border-bottom:3px solid transparent;border-radius:0}
+.home-panel nav button[aria-pressed=true]{border-color:#f1c173;color:#ffd387}
+.home-panel button.primary{background:#f0c077;color:#1e312f;font-weight:700}
+.home-panel button.primary:hover{background:#ffd694}
+.home-panel section{flex:1;overflow:auto;padding:14px 24px 18px}
+.home-panel p{margin:6px 0 10px;color:#c2d5cb}
+.home-pair{display:flex;gap:16px}
+.home-pair article{flex:1;min-width:0;background:#1b3536;border-radius:10px;overflow:hidden}
+.home-pair img{width:100%;height:clamp(100px,20vh,170px);object-fit:cover;display:block}
+.home-pair h3,.home-pair p{padding:0 14px}
+.home-panel footer{color:#ffd68c;font-size:14px;min-height:24px}
+.home-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid #add2c524}
+.home-row progress{flex:1;max-width:65%;accent-color:#7ac9ac}
+.home-row strong{min-width:50px}
+@media(max-width:600px){.home-panel{font-size:13px}.home-panel section,.home-panel header,.home-panel nav,.home-panel footer{padding:8px 10px}.home-panel nav{gap:1px;flex-wrap:wrap}.home-panel nav button{padding:5px;margin:0}.home-panel h3{font-size:14px}.home-pair{gap:7px}.home-pair h3,.home-pair p{padding:0 6px}.home-row{flex-wrap:wrap}.home-row progress{width:60px}.home-panel h2{font-size:18px}}
+
+.bunker{box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;margin:0;border:0;background:#0a1419;color:#edf3e9;font:16px/1.5 'Microsoft YaHei',sans-serif}
+.bunker[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.bunker header,.bunker footer{display:flex;align-items:center;justify-content:space-between;background:#132429;padding:12px 4vw;gap:8px;border-block:1px solid #354d50}
+.bunker b{background:#ffd17d;color:#152628;padding:5px 9px;border-radius:4px}
+.bunker small,.bunker footer span{color:#a3c5c6}
+.bunker section{position:relative;min-width:0;overflow:hidden}
+.bunker section span{position:absolute;transform:translate(-50%,-50%);border-radius:4px;background:#102427ea;border:1px solid #526866;color:#f5e9ce;padding:3px 12px;pointer-events:none;white-space:nowrap}
+.bunker section .locked{color:#d69570;background:#241e1bec;border-color:#735344}
+.bunker button{background:#23413f;color:#b8fff2;border:1px solid #538880;padding:8px 14px;border-radius:6px;font:inherit;cursor:pointer}
+.bunker footer button:enabled{background:#ffcb75;color:#102427;font-weight:bold}
+.bunker button:disabled{cursor:default;color:#b9cccc;background:transparent;border-color:transparent}
+.bunker canvas{display:block}
+@media(max-width:650px){.bunker{font-size:12px}.bunker section span{padding:2px 4px;font-size:10px}.bunker header,.bunker footer{padding:8px}.bunker button,.home-panel header button{padding:5px}.home-panel header{flex-wrap:wrap}.home-panel header>div{flex:1 0 100%}}

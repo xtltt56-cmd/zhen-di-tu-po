@@ -119,10 +119,42 @@
   let cache = null;
   function ensureCache(list, seed, world) {
     if (!cache || cache.list !== list || cache.len !== list.length || cache.tail !== list.at(-1) || cache.seed !== seed) {
-      cache = { list, len: list.length, tail: list.at(-1), seed, g: geometry(list, seed, world), terrain: new Map() };
+      cache = { list, len: list.length, tail: list.at(-1), seed, g: geometry(list, seed, world), terrain: new Map(), airfield:null };
     }
     return cache;
   }
+
+  function paintAirfield(ctx, projector, world, visible, seed) {
+    const a=world.MILITARY_AREA;
+    if (!a || !visible.some(c=>c.x+CELL>a.x0&&c.x<a.x1&&c.y<a.y1&&c.y+CELL>a.y0)) return;
+    const colors={road:'#a7a99d',apron:'#adb09b',runway:'#5b656b',court:'#6f866e',drain:'#4f93ab',
+      bridge:'#c7c4a7',white:'#d9d9c9',yellow:'#cbbb6c'};
+    const order=['road','apron','runway','court','drain','bridge','white','yellow'];
+    for (const kind of order) {
+      ctx.fillStyle=colors[kind];
+      ctx.beginPath();
+      for (const patch of world.AIRFIELD_SURFACES) {
+        if (patch.kind!==kind) continue;
+        const [[x,y],...other]=patch.points;
+        ctx.moveTo(projector.tx(x),projector.ty(y));
+        for (const [px,py] of other) ctx.lineTo(projector.tx(px),projector.ty(py));
+        ctx.closePath();
+      }
+      ctx.fill();
+    }
+    const layout=cache.airfield ||= world.regionLayout(seed,'military');
+    ctx.fillStyle='#c9bf9a';
+    for (const member of layout.members) {
+      if (!member.wallShell && !member.cover) continue;
+      ctx.save();
+      ctx.translate(projector.tx(member.x),projector.ty(member.y));
+      ctx.rotate(member.angle||0);
+      const w=member.box.w*projector.scale,h=member.box.h*projector.scale;
+      ctx.fillRect(-w/2,-h/2,w,h);
+      ctx.restore();
+    }
+  }
+
 
   function paintWorld(ctx, m, t, d, o, opt) {
     const { layout, state: s, world } = o;
@@ -188,8 +220,14 @@
         }
       }
 
+      paintAirfield(ctx,t,world,visible,s.seed);
+
       // 道路：核心主路、南绕行道，以及外围区块自带的连接路。
       stroke(ctx, layout.road, t, C.road, opt.roadWidth);
+      if(world?.TOWN_BLOCKS?.length){
+        for(const y of [231,488,1249])stroke(ctx,[{x:943,y},{x:1910,y}],t,C.trail,1);
+        for(const x of [943,1910])stroke(ctx,[{x,y:231},{x,y:1249}],t,C.trail,1);
+      }
       stroke(ctx, layout.bypass, t, C.detour, opt.roadWidth * .8, [opt.roadWidth * 3, opt.roadWidth * 2]);
       const painted = new Set();
       for (const c of visible) {
@@ -201,7 +239,9 @@
           painted.add(k);
           if (!cache.terrain.has(k)) cache.terrain.set(k, world.generateChunk(s.seed, i, j).roads);
           const rs = cache.terrain.get(k);
-          for (const road of [rs.horizontal, rs.vertical]) if (road) stroke(ctx, [road.from, road.to], t, C.trail, 1);
+          for(const [road,axis] of [[rs.horizontal,'x'],[rs.vertical,'y']]){
+            if(road&&world.districtRoadEnabled(i,j,axis))stroke(ctx,[road.from,road.to],t,C.trail,1);
+          }
         }
       }
       ctx.restore();
@@ -224,6 +264,19 @@
     // 简报页（opt.allRegions）要先把六处地区的位置告诉玩家，于是未到访的地区也画虚框，
     // 但不画物资箱与交互站，迷雾与隐藏标记的规则不变。
     const regionBoxes = [];
+    if(opt.labels&&world?.districtBands){
+      // 街区只标注已探索部分。复用地标避让，缩小时只画大区名称。
+      for(const id of ['city','town','factory','rural']){
+        for(const b of world.districtBands(s.seed,id)){
+          const w=(b.x1-b.x0)*t.scale;
+          if(w<78||!regionSeen(d,b))continue;
+          const x0=t.tx(b.x0),y0=t.ty(b.y0),h=(b.y1-b.y0)*t.scale;
+          ctx.fillStyle=id==='city'?'#e9bd662b':'#9ad5ac2b';
+          ctx.fillRect(x0+2,y0+2,w-4,3);
+          regionBoxes.push({name:b.name,x0,y0,w,h,seen:true});
+        }
+      }
+    }
     for (const region of o.regions || []) {
       const area = region.area;
       if (!area) continue;
@@ -231,7 +284,12 @@
       if (!seen && !opt.allRegions) continue;
       const x0 = t.tx(area.x0), y0 = t.ty(area.y0), w = (area.x1 - area.x0) * t.scale, h = (area.y1 - area.y0) * t.scale;
       ctx.strokeStyle = seen ? '#ffffff30' : '#ffffff1a'; ctx.lineWidth = 1; ctx.setLineDash(seen ? [5, 4] : [2, 5]);
-      ctx.strokeRect(x0 + .5, y0 + .5, w, h); ctx.setLineDash([]);
+      ctx.strokeRect(x0 + .5, y0 + .5, w, h);
+      if(area.hole){
+        const gap=area.hole;
+        ctx.strokeRect(t.tx(gap.x0)+.5,t.ty(gap.y0)+.5,(gap.x1-gap.x0)*t.scale,(gap.y1-gap.y0)*t.scale);
+      }
+      ctx.setLineDash([]);
       if (opt.labels && w >= 24) regionBoxes.push({ name: region.name, x0, y0, w, h, seen });
     }
 
@@ -345,6 +403,8 @@
 
   function regionSeen(d, area) {
     for (const c of d.cells) {
+      const h=area.hole;
+      if(h&&c.x>=h.x0&&c.x+CELL<=h.x1&&c.y>=h.y0&&c.y+CELL<=h.y1)continue;
       if (c.x + CELL > area.x0 && c.x < area.x1 && c.y + CELL > area.y0 && c.y < area.y1) return true;
     }
     return false;

@@ -25,7 +25,13 @@
       description: '熟悉武器与各种载具，在不会还击的标靶间自由练习。',
       details: '自由训练 / 载具试驾 / 固定标靶', controls: 'F 上下车 · O 重置标靶 · P 补给' },
   ].filter(mode => enableExpeditionPreview || mode.id !== 'expedition');
+  const arcadeModes = modes.filter(mode=>['duel','frontline','zombie'].includes(mode.id));
+  const mainModes = [...modes.filter(mode=>!arcadeModes.includes(mode)),
+    {id:'arcade',name:'娱乐模式',icon:'duel',action:'选择娱乐玩法',description:'在同一处选择双人对抗、战壕模式或丧尸围城。',details:'三种独立玩法 · 各自保留进度',controls:'选择玩法后查看原有出战说明'},
+    {id:'guide',name:'游戏图鉴',icon:'archive',action:'打开图鉴',description:'查阅阵地突围中的载具、单位、武器与聚落。',details:'四类条目 · 支持分类与搜索',controls:'图鉴只用于查阅，不改变关卡解锁或存档'},
+  ];
   const icons = {
+    archive:'<path d="M3 5a3 3 0 0 1 3-2h6v17H6a3 3 0 0 0-3 2zm18 0a3 3 0 0 0-3-2h-6v17h6a3 3 0 0 1 3 2zM6 7h3m-3 4h3m6-4h3m-3 4h3"/>',
     expedition: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2ZM12 1v2m0 18v2M1 12h2m18 0h2"/>',
     tank: '<path d="M3 14h16l2 3-2 3H5l-3-3zM8 14V9h7l3 5M14 9V7h9"/><circle cx="6" cy="17" r="1"/><circle cx="11" cy="17" r="1"/><circle cx="16" cy="17" r="1"/>',
     squad: '<circle cx="12" cy="6" r="3"/><circle cx="4" cy="10" r="2"/><circle cx="20" cy="10" r="2"/><path d="M7 21v-7a5 5 0 0 1 10 0v7M1 21v-5a3 3 0 0 1 4-3M23 21v-5a3 3 0 0 0-4-3M10 16v5m4-5v5"/>',
@@ -64,7 +70,7 @@
       <div class="home-atmosphere" aria-hidden="true"></div>
       <header class="home-brand"><h1>阵地突围</h1><p>联合兵种作战</p></header>
       <nav class="home-modes" aria-label="选择游戏模式">
-        ${modes.map(mode => `<button type="button" class="home-mode" data-mode="${mode.id}" aria-pressed="false">${icon(mode.icon)}<span>${mode.name}</span>${mode.primary ? '<small class="home-mode-tag">主玩法</small>' : ''}</button>`).join('')}
+        ${mainModes.map(mode => `<button type="button" class="home-mode" data-mode="${mode.id}" aria-pressed="false">${icon(mode.icon)}<span>${mode.name}</span>${mode.primary ? '<small class="home-mode-tag">主玩法</small>' : ''}</button>`).join('')}
       </nav>
       <div class="home-tools" aria-label="游戏工具"></div>
       <main class="home-brief" aria-labelledby="home-title">
@@ -81,13 +87,22 @@
       expedition.innerHTML = '<p class="expedition-kicker">主玩法</p><h2 id="expedition-heading">自由远征</h2><p>从基地出发，沿路标走到村镇和河岸栈桥，拾取物资后返回基地入库；核心区之外还有六处地区与六类地貌可以继续探索。</p><ol><li><strong>基地整备</strong><span>从自己的基地轻装出发。</span></li><li><strong>探索搜集</strong><span>沿路标到村镇、河岸栈桥拾取物资，再深入外围六地区。</span></li><li><strong>撤离带回</strong><span>把物资带回基地，在回收终端入库。</span></li></ol><div class="expedition-launch-row"><button type="button" class="home-action primary" id="expedition-start">开始远征</button><form method="dialog"><button autofocus class="home-action">返回主菜单</button></form></div>';
       home.appendChild(expedition);
     }
+    const arcade=document.createElement('dialog');
+    arcade.id='home-arcade-dialog';arcade.className='home-aux home-arcade-dialog';
+    arcade.setAttribute('aria-labelledby','home-arcade-heading');
+    arcade.innerHTML='<div class="aux-head"><div><p>ARCADE · 阵地突围</p><h2 id="home-arcade-heading">娱乐模式</h2></div><form method="dialog"><button type="submit" class="home-action">返回</button></form></div><div class="arcade-choices">'+
+      arcadeModes.map(mode=>'<button type="button" class="arcade-option" data-arcade-mode="'+mode.id+'">'+icon(mode.icon)+'<strong>'+({duel:'双人模式',frontline:'战壕模式',zombie:'丧尸围城'}[mode.id])+'</strong><span>'+mode.description+'</span><small>'+mode.details+'</small></button>').join('')+'</div>';
+    home.appendChild(arcade);
+    const guide=global.GameFieldGuide?.create(state.catalog);
+    if(guide)home.appendChild(guide.dialog);
     menu.appendChild(home);
     for (const id of ['audio-toggle', 'settings', 'help']) home.querySelector('.home-tools').appendChild(document.getElementById(id));
     document.getElementById('settings').textContent = '设置';
     legacy.hidden = true;
     legacy.setAttribute('aria-hidden', 'true');
-    let selected = modes[0];
-    try { selected = modes.find(mode => mode.id === sessionStorage.getItem('breakout-home-mode')) || selected; } catch { /* Storage can be disabled in offline browsers. */ }
+    let selected = mainModes[0];
+    try { const last=sessionStorage.getItem('breakout-home-mode');
+      selected = mainModes.find(mode => mode.id === (arcadeModes.some(mode=>mode.id===last)?'arcade':last)) || selected; } catch { /* Storage can be disabled in offline browsers. */ }
     const launch = home.querySelector('#home-launch');
     const levels = home.querySelector('#home-levels');
     const preview = home.querySelector('#home-preview');
@@ -128,7 +143,7 @@
     home.querySelector('.home-modes').addEventListener('click', event => {
       const button = event.target.closest('[data-mode]');
       if (!button) return;
-      selected = modes.find(mode => mode.id === button.dataset.mode);
+      selected = mainModes.find(mode => mode.id === button.dataset.mode) || selected;
       try { sessionStorage.setItem('breakout-home-mode', selected.id); } catch { /* Selection still works without storage. */ }
       render();
     });
@@ -142,7 +157,22 @@
       buttons[next].focus();
       buttons[next].click();
     });
+    arcade.addEventListener('click',event=>{
+      const option=event.target.closest('[data-arcade-mode]');
+      if(!option)return;
+      const mode=arcadeModes.find(m=>m.id===option.dataset.arcadeMode);
+      const original=mode&&document.getElementById(mode.target);
+      if(!original)return;
+      arcade.close();
+      original.click();
+    });
+    [arcade,guide?.dialog].filter(Boolean).forEach(dialog=>dialog.addEventListener('close',()=>{
+      if(!menu.classList.contains('hidden')&&!document.querySelector('dialog[open]'))launch.focus();
+    }));
     launch.addEventListener('click', () => {
+      if(selected.id==='arcade'){if(!arcade.open)arcade.showModal();return;}
+      if(selected.id==='guide'){guide?.open();return;}
+
       if (expedition && selected.id === 'expedition') { if (!expedition.open) expedition.showModal(); return; }
       const target = selected.id === 'campaign' && campaignProgress().hasProgress ? 'continue-campaign' : selected.target;
       document.getElementById(target).click();
