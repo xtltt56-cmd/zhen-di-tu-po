@@ -171,6 +171,7 @@
     if (!data) return false; // 读不到存档时保留通用准备页，不让玩家卡在空白页
     columnsEl.classList.add('exp-columns');
     columnsEl.innerHTML = columns(data);
+    global.ExpeditionRoster?.mount(columnsEl,data.b.state.character);
     live = { canvas: columnsEl.querySelector('canvas.exp-map'), data };
     paint();
     return true;

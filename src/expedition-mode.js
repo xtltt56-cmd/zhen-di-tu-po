@@ -287,7 +287,7 @@
   }
   function fresh() {
     return {
-      baseLevel: 1, trackedSite: null,
+      baseLevel: 1, trackedSite: null, life: global.ExpeditionLife?.normalize(null,1),
       seed: initialSeed, generatorVersion: GENERATOR_VERSION,
       position: null, inventory: [],
       trip: 0, stored: 0, scrap: 0, coins: 0, repairKits: 0,
@@ -299,6 +299,9 @@
   }
   function normalize(saved) {
     const next = { ...fresh(), ...(saved || {}) };
+    next.b1=saved?.b1===true;
+    if(global.ExpeditionRoster)next.character=global.ExpeditionRoster.get(next.character).id;
+    if(global.ExpeditionLife)next.life=global.ExpeditionLife.normalize(saved?.life,next.baseLevel);
     if (typeof next.trackedSite !== 'string') next.trackedSite = null;
     if (saved && saved.seed === undefined) next.seed = DEFAULT_SEED;
     next.generatorVersion = next.generatorVersion || GENERATOR_VERSION;
@@ -415,6 +418,7 @@
           const saved = decode(previous).state;
           if ((saved.seed ?? DEFAULT_SEED) !== state.seed) throw new UnsupportedWorld('远征世界已切换，请重新加载');
           if ((saved.baseLevel ?? 1) > state.baseLevel) throw new UnsupportedWorld('基地已升级，请重新加载');
+          if((saved.life?.revision||0)>(options.lifeRevision??state.life?.revision??0))throw new UnsupportedWorld('居民或作息已更新，请重新加载');
           previousValid = true;
         } catch (error) {
           if (error instanceof UnsupportedWorld) throw error;
@@ -1009,6 +1013,7 @@
     greenhouseAvailable = options.greenhouseAvailable === true;
     orchardYardAvailable = options.orchardYardAvailable || {};
     state = load();
+    if(global.ExpeditionRoster)state.character=global.ExpeditionRoster.current.id;
     persistDisabled = false;
     selectWorld(state.seed);
     worldCovers = [];
@@ -1093,6 +1098,16 @@
     if (!home || !state || !p || p.dead || p.hp<=0 || p.inVehicle || !inBase(p)) return false;
     const b=home.board, bc=global.BattleCollision;
     return p.y>b.y && near(p,b,145) && !serviceWalls.some(c=>bc.segmentContact(p,{x:b.x,y:b.y+b.h/2},bc.shape(c))<=1);
+  }
+  function household(action,id){
+    if(!canManage()||!global.ExpeditionBunker?.atQuarters())return '请先进入起居舱。';
+    const life=global.ExpeditionLife.change(state,action,id);
+    if(!life)return '床位不足或申请已变更。';
+    life.revision=state.life.revision+1;
+    const next={...state,life};
+    if(!save(next,{lifeRevision:state.life.revision}))return lastSaveError||'保存失败，未变更日程。';
+    state=next;
+    return '';
   }
   function manage(action, value) {
     if (!canManage()) return '请步行到地堡升降井旁。';
@@ -1212,6 +1227,7 @@
     const now = performance.now();
     const delta = lastUpdateAt === null ? 0 : Math.max(0, Math.min(100, now - lastUpdateAt));
     lastUpdateAt = now;
+    if(state.life&&player.hp>0&&!global.document?.hidden)state.life.minute+=delta/1000;
     stepNpcs(delta / 1000);
     if (player.hp <= 0) return;
     if (inExposureArea(player)) {
@@ -1224,13 +1240,13 @@
       exposureMs = 0;
     }
     for (const site of stageSites()) {
-      if (!waiting(site) || Math.hypot(player.x - site.x, player.y - site.y) > 34) continue;
+      if (!waiting(site) || Math.hypot(player.x - site.x, player.y - site.y) > (global.ExpeditionRoster?.current.reach ?? 34)) continue;
       if (inRiver(player.x, player.y)) continue;
       pickUp(site);
     }
     // 外围物资任何时候都可拾取；外圈河面不参与碰撞，所以不需要绕河判定。
     for (const site of outerData().sites) {
-      if (!waiting(site) || Math.hypot(player.x - site.x, player.y - site.y) > 34) continue;
+      if (!waiting(site) || Math.hypot(player.x - site.x, player.y - site.y) > (global.ExpeditionRoster?.current.reach ?? 34)) continue;
       pickUp(site);
     }
     // 到访记录：地区按八类计，地貌只计外围六类。
@@ -1511,7 +1527,7 @@
       navigation: { entry: base, approach: village, objective: landing, exit: depot, landmarks: [base, village, landing, depot], route: road },
       isAirborne: () => false,
     }),
-    homeReport, manage, canManage, begin, update, interact, promptFor, deposit, nextTrip, settleDefeat, snapshot, briefing, objective, probe,
+    homeReport, manage, household, canManage, begin, update, interact, promptFor, deposit, nextTrip, settleDefeat, snapshot, briefing, objective, probe,
     where: whereAt, outer: () => outerData(), outerSummary,
     covers: coversNow, fixedCovers: fixedCoversNow, pickups: activePickups, setWorldCovers,
     felled: felledIds, chopTarget, vehicles: vehicleSites, vehicleSiteIds, crushableByVehicle, crush,

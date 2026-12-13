@@ -103,11 +103,17 @@
 <script src="src/expedition-neutral-npc-response.js"></script>
 <link rel="stylesheet" href="src/expedition-home.css">
 <script src="src/expedition-base.js"></script>
+<script src="src/expedition-finish.js"></script>
+<script src="src/expedition-lift.js"></script>
+<script src="src/b1-routes.js"></script>
+<script src="src/expedition-life.js"></script>
 <script src="src/expedition-home.js"></script>
+<script src="src/b1-scene.js"></script>
 <script src="src/expedition-bunker.js"></script>
 <script src="src/expedition-mode.js"></script>
 <script src="src/expedition-navigation.js"></script>
 <script src="src/expedition-hud.js"></script>
+<script src="src/expedition-roster.js"></script>
 <script src="src/expedition-briefing.js"></script>
 <script src="src/frontline-3d.js"></script>
 <script>
@@ -718,7 +724,7 @@ function stepPlayerGroundDrive(v,dx,dy,dt){
     }
   }
 }
-function update(dt){if(scene!=='play'||expeditionKitDialog?.open)return;updatePlayerJump(dt);if(previewBattle?.expedition&&player.inVehicle)ExpeditionActionMotion.cancel(player);let L=activeLevel(), target=inputWorld(),actor=player.inVehicle||player;let dx=0,dy=0;if(keys.w)dy--;if(keys.s)dy++;if(keys.a)dx--;if(keys.d)dx++;if(player.inVehicle){let v=player.inVehicle;if(!v.airborne){let steerX=Number(!!(keys.d||keys.arrowright))-Number(!!(keys.a||keys.arrowleft)),steerY=Number(!!(keys.s||keys.arrowdown))-Number(!!(keys.w||keys.arrowup));stepPlayerGroundDrive(v,steerX,steerY,dt)}else if(dx||dy){let a=Math.atan2(dy,dx);v.angle=a;move(v,Math.cos(a)*v.move*dt,Math.sin(a)*v.move*dt,v.r,v)}const turretX=target.x-v.x,turretY=target.y-v.y;if(turretX*turretX+turretY*turretY>144)v.turret=Math.atan2(turretY,turretX);player.angle=v.turret;player.x=v.x;player.y=v.y;v.fire-=dt;v.coaxFire-=dt;v.aaFire-=dt;v.heat=Math.max(0,v.heat-dt*.32);if(v.openTop){player.fire-=dt;tickReload(dt)}if(v.autoGun){let near=enemies.filter(e=>!e.dead&&dist(e,v)<410).sort((a,b)=>dist(a,v)-dist(b,v))[0];if(near){v.aaTurret=Math.atan2(near.y-v.y,near.x-v.x);if(v.aaFire<=0){shoot(v,v.aaTurret,11,850,rnd(-.045,.045));v.aaFire=.12}}}if(mouse.down){if(v.openTop)fireInfantryWeapon(v.turret);else if(v.main){if(v.coaxFire<=0){shoot(v,v.turret,v.coax,850,rnd(-.025,.025));v.coaxFire=.09}if(v.fire<=0){shoot(v,v.turret,v.main,v.shellSpeed);v.fire=v.reload;configureShell(bullets[bullets.length-1],v.ammoType,v.main,v.blast,v.type==='m1'?2.05:1.45)}}else if(v.heat<1&&v.fire<=0){shoot(v,v.turret,v.gun,880,rnd(-.04,.04));v.fire=.085;v.heat+=.034}}}else{if(dx||dy){let z=Math.hypot(dx,dy);move(player,dx/z*210*dt,dy/z*210*dt,player.r);player.walk+=dt*10}
+function update(dt){if(scene!=='play'||expeditionKitDialog?.open)return;updatePlayerJump(dt);if(previewBattle?.expedition&&player.inVehicle)ExpeditionActionMotion.cancel(player);let L=activeLevel(), target=inputWorld(),actor=player.inVehicle||player;let dx=0,dy=0;if(keys.w)dy--;if(keys.s)dy++;if(keys.a)dx--;if(keys.d)dx++;if(player.inVehicle){let v=player.inVehicle;if(!v.airborne){let steerX=Number(!!(keys.d||keys.arrowright))-Number(!!(keys.a||keys.arrowleft)),steerY=Number(!!(keys.s||keys.arrowdown))-Number(!!(keys.w||keys.arrowup));stepPlayerGroundDrive(v,steerX,steerY,dt)}else if(dx||dy){let a=Math.atan2(dy,dx);v.angle=a;move(v,Math.cos(a)*v.move*dt,Math.sin(a)*v.move*dt,v.r,v)}const turretX=target.x-v.x,turretY=target.y-v.y;if(turretX*turretX+turretY*turretY>144)v.turret=Math.atan2(turretY,turretX);player.angle=v.turret;player.x=v.x;player.y=v.y;v.fire-=dt;v.coaxFire-=dt;v.aaFire-=dt;v.heat=Math.max(0,v.heat-dt*.32);if(v.openTop){player.fire-=dt;tickReload(dt)}if(v.autoGun){let near=enemies.filter(e=>!e.dead&&dist(e,v)<410).sort((a,b)=>dist(a,v)-dist(b,v))[0];if(near){v.aaTurret=Math.atan2(near.y-v.y,near.x-v.x);if(v.aaFire<=0){shoot(v,v.aaTurret,11,850,rnd(-.045,.045));v.aaFire=.12}}}if(mouse.down){if(v.openTop)fireInfantryWeapon(v.turret);else if(v.main){if(v.coaxFire<=0){shoot(v,v.turret,v.coax,850,rnd(-.025,.025));v.coaxFire=.09}if(v.fire<=0){shoot(v,v.turret,v.main,v.shellSpeed);v.fire=v.reload;configureShell(bullets[bullets.length-1],v.ammoType,v.main,v.blast,v.type==='m1'?2.05:1.45)}}else if(v.heat<1&&v.fire<=0){shoot(v,v.turret,v.gun,880,rnd(-.04,.04));v.fire=.085;v.heat+=.034}}}else{if(dx||dy){let z=Math.hypot(dx,dy),pace=previewBattle?.expedition?ExpeditionRoster.current.speed:1;move(player,dx/z*210*pace*dt,dy/z*210*pace*dt,player.r);player.walk+=dt*10}
 // 朝向：鼠标不动时相机跟着玩家走，inputWorld() 会落到玩家脚下，atan2 在零点附近乱跳。
 // 距离过近时保持上一帧朝向；远征在鼠标静止时改用移动方向，避免边走边转。
 const aimX=target.x-player.x,aimY=target.y-player.y;
@@ -4234,6 +4240,9 @@ async function launchExpedition(showStatus){
   startedAt=last=performance.now();
   setPreviewPaused(false,last);
   message('自由远征 · 从基地出发，沿路标前往村镇与河岸栈桥');
+  if(ExpeditionMode.state.b1)requestAnimationFrame(()=>{
+    if(previewBattle?.expedition&&scene==='play'&&!openHomePanel(true))ExpeditionMode.state.b1=false;
+  });
 }
 
 function openHomePanel(down=false){
@@ -4242,14 +4251,15 @@ function openHomePanel(down=false){
   clearHeldInput();
   setPreviewPaused(true);
   scene='home';
-  const resume=()=>{
+  const resume=(failed=false)=>{
+    if(failed===true)message('地堡资源读取失败，已回到前院');
     clearHeldInput();
     scene='play';last=performance.now();
     setPreviewPaused(false,last);
     scheduleGameLoop();
   };
   const enter=()=>{
-    try{ExpeditionBunker.open(ExpeditionMode,vehicles,resume)}
+    try{ExpeditionBunker.open(ExpeditionMode,vehicles,resume,()=>previewBattle.render.interiorPlayer(player),previewBattle.render.interiorKit(),previewBattle.render.makeLodger)}
     catch(err){resume();message('地堡加载失败，已返回地面');console.error(err)}
   };
   if(down)enter();

@@ -3,10 +3,10 @@
 (function (global) {
   'use strict';
   const levels = [null,
-    {name:'应急避难所', detail:'地面升降井与物资前院。地下开放起居舱、建设中控。'},
-    {name:'常驻地堡', detail:'地面增建通风控制站与仓库。地下开放物资档案室。'},
+    {name:'应急避难所', detail:'地面升降井与物资前院。地下开放起居侧翼、指挥中心和中控机房。'},
+    {name:'常驻地堡', detail:'地面增建通风控制站与仓库。档案区开放物资台账。'},
     {name:'后勤地堡', detail:'地面启用维修棚和水电设施。地下工坊可批量制作。'},
-    {name:'自持型地堡', detail:'地面净化、循环水和光伏设施启用。地下开放水培调度室。'}
+    {name:'自持型地堡', detail:'地面净化、循环水和光伏设施启用。地下开放水处理与应急区。'}
   ];
   const valid = level => Number.isInteger(level) && level >= 1 && level < levels.length;
   const modules = [];
@@ -18,9 +18,9 @@
     modules.push({key, name, from, until, x,y,w,h,height,bodies});
   }
   part('Lift','地堡升降井',1,238,708,50,36,2.95);
-  part('Canvas','临时雨棚',1,193,518,171,101,3.75,[
-    [-80,-46,6,6],[80,-46,6,6],[-80,46,6,6],[80,46,6,6],
-    [0,-40,151,17,1.8],[-60,0,23,55,.8],[58,7,25,48,1.25]
+  // Four posts measured on the fitted 6.5 m canopy. The central deck stays walkable.
+  part('Canvas','木撑布篷',1,193,518,98,60,4.60,[
+    [-45,-26,5,6],[45,-26,5,6],[-45,26,5,6],[45,26,5,6]
   ],1);
   part('Stock','临时货场',1,424,505,107,61,2.25,[[0,0,107,61]],1);
   part('Rack','分类料架',1,324,858,62,17,1.75);

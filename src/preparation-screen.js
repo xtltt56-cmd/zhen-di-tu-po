@@ -186,11 +186,11 @@
   // Registered before game listeners: briefing keys must not move units, spend
   // reinforcement points, or pass Enter through to the newly started match.
   addEventListener('keydown', event => {
-    if (!current) return;
+    if (!current || event.target.closest?.('.exp-roster')) return;
     event.stopImmediatePropagation();
     if (event.key === 'Escape') { event.preventDefault(); cancel(); }
     else if (event.key === 'Enter') {
-      if (document.activeElement?.tagName === 'SELECT') return;
+      if (document.activeElement?.tagName === 'SELECT' || document.activeElement?.matches('.exp-avatar-open')) return;
       event.preventDefault();
       if (event.repeat) return;
       if (document.activeElement?.dataset.prepAction === 'back') cancel();

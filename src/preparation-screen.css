@@ -118,3 +118,41 @@
   .exp-controls { grid-template-columns:1fr; }
   .exp-maphead { flex-direction:column; gap:2px; }
 }
+
+/* 远征出战角色 */
+.exp-avatar-open,.exp-roster button {
+  font:inherit; color:#f1ebd9; border:1px solid #78928666; background:#172c2b;
+  border-radius:6px; cursor:pointer; transition:background .15s,border-color .15s;
+}
+.exp-avatar-open {
+  display:flex; width:100%; gap:14px; align-items:center; text-align:left; margin:0 0 18px;
+  background:linear-gradient(110deg,#28423e,#152725); padding:4px 16px 4px 8px;
+}
+.exp-avatar-open img { width:48px; height:62px; object-fit:contain; }
+.exp-avatar-open strong,.exp-avatar-open small { display:block; line-height:1.55; }
+.exp-avatar-open b { margin-left:auto; color:#edce88; font-size:14px; }
+.exp-avatar-open small,.exp-roster small { color:#a5cfc2; font-size:12px; }
+.exp-roster { width:min(1070px,94vw); max-height:92dvh; box-sizing:border-box; margin:auto;
+  background:#101d1e; color:#f1ebd9; border:1px solid #71867d; padding:0 22px 20px;
+  border-radius:10px; box-shadow:0 20px 70px #0008; overflow:auto; overscroll-behavior:contain; }
+.exp-roster::backdrop { background:#050c0dd9; }
+.exp-roster header { display:flex; justify-content:space-between; align-items:center; position:sticky;
+  top:0; background:#101d1e; z-index:1; padding:14px 0 10px; border-bottom:1px solid #71968a44; }
+.exp-roster h2 { font-size:21px; letter-spacing:2px; margin:3px 0; }
+.exp-roster header button { font-size:13px; padding:8px 12px; }
+.exp-roster p { font-size:13px; line-height:1.6; color:#c2cec7; margin:10px 0 14px; }
+.roster-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+.roster-grid button { display:grid; justify-items:center; padding:6px 2px 10px; gap:3px;
+  background:radial-gradient(ellipse at 50% 35%,#39534f,#172829 75%); position:relative; scroll-margin:90px; }
+.roster-grid button[aria-pressed=true] { border-color:#e5c17b; box-shadow:inset 0 0 0 1px #e5c17b; }
+.roster-grid button[aria-pressed=true]::before { content:'已选'; color:#172120; background:#edce88;
+  font-size:11px; padding:2px 6px; position:absolute; top:0; left:0; border-radius:4px 0; }
+.roster-grid img { height:clamp(94px,15vh,168px); max-width:100%; object-fit:contain; }
+.roster-grid span { font-size:12px; color:#ccd0c5; }
+.roster-grid strong { font-size:16px; }
+.exp-avatar-open:hover,.exp-roster button:hover { background-color:#314942; border-color:#e5c17b; }
+.exp-avatar-open:focus-visible,.exp-roster button:focus-visible { outline:2px solid #b8f4e4; outline-offset:2px; }
+@media(max-width:900px){ .roster-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:590px){ .roster-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .exp-roster { padding:0 10px 12px; } .roster-grid span,.roster-grid small { font-size:11px; } }
+

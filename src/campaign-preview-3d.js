@@ -204,14 +204,16 @@
   }
 
   function preload(additionalVehicles, progress, isTraining=false, mode='preview') {
+    const selected=mode==='expedition' && global.ExpeditionRoster?.current.asset;
     const names=[
+      ...(selected?[selected]:[]),
       'cm34',...additionalVehicles,...BUILDINGS,...DAMAGE_MODELS,'road-barrier',
       ...(mode==='preview'?['hstv','t90m','border-outpost-terrain']:[]),
       'd01-straight','d01-entry',
       ...(mode!=='preview'?['trench-straight','trench-entry','fixed-turret']:[]),
       ...(isTraining?['training-target']:[]),
       ...(mode==='zombie'?['zombie-walker','zombie-runner','zombie-brute','zombie-titan','zombie-factory','frontline-wall','frontline-breach']:[]),
-      ...(mode==='expedition'?['civil-sedan','civil-humvee','apache',...HY_SITE,...HY_DISTRICTS,...AIRFIELD_MODELS,...EXPEDITION_MODELS,...NATURE_MODELS,...EXTRA_MODELS,...expeditionGear().map(e=>e.asset),'soldier-ally-tactical-hy3d','expedition-police-hy3d','expedition-humvee-hy3d',
+      ...(mode==='expedition'?['civil-sedan','civil-humvee','apache',...HY_SITE,...HY_DISTRICTS,'hy-shelter',...AIRFIELD_MODELS,...EXPEDITION_MODELS,...NATURE_MODELS,...EXTRA_MODELS,...expeditionGear().map(e=>e.asset),'soldier-ally-tactical-hy3d','expedition-police-hy3d','expedition-humvee-hy3d',
         // 远征载具直接套用战役成熟模型：HSTV-L 走战役 sidecar（hstv）。
         // 悍马走 detailedModels.humvee → expedition-humvee-hy3d（已在上面列出）；
         // sidecars['humvee-hy3d'] 指向的全局名并不存在，不能再列。
@@ -222,7 +224,10 @@
       'ground',...PROP_MODELS,
     ];
     // These vehicle sidecars improve visuals only; the campaign has a low-detail 3D substitute.
-    return loadAssets([...new Set(names)],progress,{allowVehicleFallback:true})
+    return loadAssets([...new Set(names)],progress,{allowVehicleFallback:true}).then(library=>{
+      if(selected&&!library.assets[selected])throw Error('出战角色模型未就绪，请重新选择或重试。');
+      return library;
+    });
   }
 
   async function loadAssets(names,progress,{allowVehicleFallback=false}={}){
@@ -270,7 +275,9 @@
         return image;
       }
       let encoded;
-      if(PROP_MODELS.includes(name)){
+      if(name.startsWith('avatar-')){
+        encoded=await loadSidecar(['expedition-'+name+'.js','ExpeditionAvatar_'+name.slice(7)],18000);
+      }else if(PROP_MODELS.includes(name)){
         const props=await cached('prop-pack',()=>loadSidecar(['campaign-preview-props.js','PreviewSceneProps'],5500),6000);
         encoded=props[name];
       }else if(isEquipment(name)){
@@ -283,7 +290,7 @@
         encoded=await loadSidecar(['expedition-base-workbench-ex-p01.js','PreviewExpeditionBaseWorkbenchEX01'],5500);
       }else if(name===CABINET_ASSET){
         encoded=await loadSidecar(['expedition-cabinet-asset.js','PreviewExpeditionCabinetData']);
-      }else if(HY_DISTRICTS.includes(name)){
+      }else if(name==='hy-shelter'||HY_DISTRICTS.includes(name)){
         encoded=await loadSidecar(['expedition-'+name+'.js','ExpeditionHY_'+name.slice(3)],18000);
       }else if(HY_SITE.includes(name)){
         encoded=(await cached('hy-site-pack',()=>loadVendor('expedition-airfield-hy.js',()=>global.ExpeditionAirfieldHY,18000),19000))[name];
@@ -308,7 +315,7 @@
     },(HY_DISTRICTS.includes(name)||HY_SITE.includes(name))?24000:optional(name)?6500:undefined).finally(()=>progress?.(++settled,names.length))));
     const failed=names.filter((name,index)=>results[index].status==='rejected'&&!optional(name));
     if(failed.length){
-      const labels=failed.map(name=>modelLabels[name]||(name.startsWith('soldier')?'步兵模型':name.startsWith('weapon')?'武器模型':name.startsWith('projectile')?'弹体模型':'建筑模型'));
+      const labels=failed.map(name=>modelLabels[name]||(name.startsWith('avatar-')?'出战角色':name.startsWith('soldier')?'步兵模型':name.startsWith('weapon')?'武器模型':name.startsWith('projectile')?'弹体模型':'建筑模型'));
       throw new Error(`${[...new Set(labels)].join('、')}加载失败，可再次确认出战。`,{cause:results[names.indexOf(failed[0])].reason});
     }
     const unavailable=names.filter((name,index)=>results[index].status==='rejected');
@@ -998,6 +1005,11 @@
     const homeView=layout.streaming && global.ExpeditionBase ?
       global.ExpeditionBaseView.create(T,terrain,assets['hy-homestead'],own,fadeObstruction,hidesActor) : null;
 
+    function makeLodger(row){
+      const key=assets[row.asset]?row.asset:'expedition-npc-resident';
+      return makeNpcActor('lodger-'+row.id,key,cloneAsset(key),assets[key]);
+    }
+    const lodgers=homeView&&global.ExpeditionLife?.view(T,terrain,makeLodger,'G',SCALE);
     const expeditionProps=new Map();
     const restoredFelled=new Set(layout.props?(global.ExpeditionMode?.felled?.()||[]):[]);
     // 载具位点不再摆静态道具：游戏层会按 layout.vehicles 生成可驾驶载具 actor。
@@ -1508,7 +1520,8 @@
         });
         return fitVehicle(simplified,key,key+'-fallback');
       }
-      const model=cloneAsset(detailed?detailedModels[key]:key);
+      const source=detailed&&!key.startsWith('avatar-')?detailedModels[key]:key;
+      const model=cloneAsset(source);
       const joint=global.InfantryAnimation.joints(model);
       if(vehicle){
         const profile=detailed?{...VEHICLES[key],scale:.40}:VEHICLES[key];
@@ -1531,8 +1544,8 @@
       if(detailed){
         const root=models.group();root.add(model);
         model.rotation.y=Math.PI/2;model.scale.setScalar(.92);
-        const motion=global.InfantryAnimation.make(T,model,assets[detailedModels[key]].animations);
-        const visualHeight=fitInfantry(root,detailedModels[key]);
+        const motion=global.InfantryAnimation.make(T,model,assets[source].animations);
+        const visualHeight=fitInfantry(root,source);
         return {root,model,motion,mixer:motion.mixer,pickHeight:visualHeight*.64,
           visualHeight,socket:joint('WeaponSocket'),detailed};
       }
@@ -3788,13 +3801,14 @@
       const undead=unit.zombie&&!!assets['zombie-walker'];
       const emplacement=unit.type==='turret'&&assets['fixed-turret']&&!unit.trainingTarget;
       const fixedTarget=phase==='training'&&role==='enemy'&&unit.trainingTarget;
-      // 远征内我方与玩家统一换成混元战术人物（24 骨、13 动作，和步枪兵同规格）。
+      // 只替换步行主角。居民、同伴、载具仍使用各自的模型。
+      const avatar=phase==='expedition'&&role==='player'&&!vehicle&&global.ExpeditionRoster?.current.asset;
       const expeditionSkin=phase==='expedition'&&role!=='enemy'&&!unit.zombie&&!unit.turret&&!!assets['soldier-ally-tactical-hy3d'];
-      const key=vehicle?(VEHICLES[unit.type]?unit.type:'cm34'):expeditionSkin?'soldier-ally-tactical-hy3d':'soldier-'+(role==='enemy'?'enemy':'ally')+'-'+troop;
+      const key=vehicle?(VEHICLES[unit.type]?unit.type:'cm34'):avatar?avatar:expeditionSkin?'soldier-ally-tactical-hy3d':'soldier-'+(role==='enemy'?'enemy':'ally')+'-'+troop;
       // 警车 / 卡车这类只有高精度模型的载具没有低模替身，必须始终走 detailed，
       // 否则 rigAsset 会去克隆不存在的 assets[key] 直接抛错。
       const detailed=vehicle?!!assets[detailedModels[key]]&&(!assets[key]||detail.has(unit)):
-        balancedInfantry&&!undead&&!fixedTarget&&!emplacement;
+        !!avatar || balancedInfantry&&!undead&&!fixedTarget&&!emplacement;
       const previous=asset;
       if(asset&&!!asset.detailed!==detailed){
         removeActor(asset);
@@ -3974,6 +3988,10 @@
       if(streaming)streaming.update(actor.x,actor.y);
       homeView?.sync(global.ExpeditionMode.state.baseLevel,actor);
       const dt=lastFrame ? Math.min(.06,(frame.now-lastFrame)/1000) : .016;
+      if(lodgers&&global.ExpeditionMode.state.life){
+        const people=global.ExpeditionLife.residents(global.ExpeditionMode.state.life);
+        lodgers.sync(people,dt,Math.hypot(actor.x-330,actor.y-749)<1050);
+      }
       lastFrame=frame.now;
       if(!measuredFrom)measuredFrom=frame.now;
       measuredFrames++;
@@ -4253,6 +4271,7 @@
       }
       for(const id of districtViews.keys())retireDistrict(id);
       expeditionProps.clear();
+      lodgers?.dispose();
       streaming?.dispose();
       streaming=null;
       for(const asset of actors.values())removeActor(asset);
@@ -4286,6 +4305,18 @@
       streamCovers:()=>streaming?.covers()||[],
       debugScene:()=>scene,
       homeReady:level=>homeView?.ready(level),
+      // Rebuild the current player's rig with independent bones, sharing the
+      // exact geometry, cloth texture, material treatment and animation set.
+      makeLodger,
+      interiorKit:()=>assets['hy-shelter'],
+      interiorPlayer:unit=>{
+        const surface=actors.get(unit);
+        if(!surface?.assetKey || unit.inVehicle)throw Error('地面主角尚未就绪');
+        const key=surface.assetKey;
+        const rig=rigAsset(key,false,!!surface.detailed);
+        rig.assetKey=key;
+        return rig;
+      },
       debugTerrain:()=>terrain,
       debugClips:name=>assets[name]?.animations?.map(clip=>clip.name)||null,
       inspectMotion:unit=>{

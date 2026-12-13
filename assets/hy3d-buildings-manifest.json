@@ -2,6 +2,7 @@
   {
     "name": "expedition-b07",
     "label": "混元民居",
+    "source": "HY-B07-runtime.glb",
     "bytes": 4547072,
     "sha256": "c4553f8878b9599896b4f948c1261db14a67966cd612145664e8d9dfda34b9df",
     "native": [
@@ -28,6 +29,7 @@
   {
     "name": "expedition-factory",
     "label": "混元工厂车间",
+    "source": "HY-B-factory-runtime.glb",
     "bytes": 975972,
     "sha256": "5f434e1d753c4be37707868215a744dfc493f4f5471a345f93baa8d5713a00e6",
     "native": [
@@ -54,6 +56,7 @@
   {
     "name": "expedition-citytower",
     "label": "混元城市塔楼",
+    "source": "HY-TOWER-runtime.glb",
     "bytes": 1577004,
     "sha256": "3ad50c5dba98e029343b91ee1811aed88d63948f60aebc6204f9aa773a56375c",
     "native": [

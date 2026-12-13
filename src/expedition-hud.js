@@ -81,7 +81,7 @@
     const w = 252, h = 114, x = W - 14 - w, y = H - 14 - h;
     panel(ctx, x, y, w, h);
     label(ctx, s.atBoard ? 'B 建设  H 地堡  Lv.'+s.baseLevel : '物资 · 基地 Lv.'+s.baseLevel, x + 14, y + 24, 14, s.atBoard?C.gold:C.title, 'left', true);
-    label(ctx, '第 ' + ((s.trip || 0) + 1) + ' 趟', x + w - 14, y + 24, 13, C.mint, 'right', true);
+    label(ctx, s.atBoard&&s.life?globalThis.ExpeditionLife.clock(s.life.minute).slice(-5):'第 ' + ((s.trip || 0) + 1) + ' 趟', x + w - 14, y + 24, 13, C.mint, 'right', true);
     ctx.fillStyle = '#ffffff14'; ctx.fillRect(x + 14, y + 32, w - 28, 1);
     const half = (w - 28) / 2;
     const cell = (cx, row, name, value, ink) => {

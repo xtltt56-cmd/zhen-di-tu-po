@@ -2,6 +2,7 @@
   {
     "name": "expedition-infected",
     "label": "混元丧尸·普通",
+    "source": "campaign-preview-zombie-walker-hy3d.js",
     "bytes": 2216244,
     "sha256": "777e7d036fb7d568e4c4fe7c1bcab6640355c1660d71983013618a23b15a8800",
     "tris": 25999,
@@ -38,6 +39,7 @@
   {
     "name": "expedition-npc-resident",
     "label": "混元村民",
+    "source": "EX-N01-runtime.glb",
     "bytes": 1345304,
     "sha256": "83fe81caac915602d4537943a42f2a47248655932da7b2096601c39eb8cd22c9",
     "tris": 14000,
@@ -66,6 +68,7 @@
   {
     "name": "expedition-npc",
     "label": "混元市民",
+    "source": "EX-UN01-runtime.glb",
     "bytes": 1420980,
     "sha256": "cf0ae4801b6801ef249bcee9ddf47e2e7669da346dd4cdd09e8400849a444fbc",
     "tris": 14000,
@@ -94,6 +97,7 @@
   {
     "name": "expedition-npc-clerk",
     "label": "混元市民（店员）",
+    "source": "EX-UN01-runtime.glb",
     "bytes": 1420980,
     "sha256": "cf0ae4801b6801ef249bcee9ddf47e2e7669da346dd4cdd09e8400849a444fbc",
     "tris": 14000,
@@ -122,6 +126,7 @@
   {
     "name": "expedition-npc-patrol",
     "label": "混元警察",
+    "source": "EX-UN02-runtime.glb",
     "bytes": 1398220,
     "sha256": "2a983b1ea078e5714967bd7af9e00ade412184659c23d86e36f9677b8d002ca2",
     "tris": 14000,
