@@ -1344,6 +1344,18 @@
       if (!rule) continue;
       return { key: 'F', text: rule.text(), action: rule.action(), station: station.id };
     }
+    // An outlying counter is available only with its model and verified live approach.
+    if (!player.inVehicle && global.BattleCollision) {
+      const collision = global.BattleCollision;
+      for (const body of worldCovers) {
+        const spot = body.villageService;
+        if (!spot || body.hp<=0 || !near(player, spot, 24)) continue;
+        if (worldCovers.some(c => c.hp>0 && Number.isFinite(
+          collision.segmentContact(player, spot, collision.shape(c), player.r || 14)))) continue;
+        const item=SHOP[0];
+        return { key:'F', text:'草甸集市 · 购买'+item.name+' '+item.price+' 货币（余额 '+state.coins+'）', action:'buy', station:spot.id };
+      }
+    }
     // 砍伐排在所有设施之后：站在树旁按 F 用斧头砍树。
     const tree = chopTarget(player);
     if (tree) {

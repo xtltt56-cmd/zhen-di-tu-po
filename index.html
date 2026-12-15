@@ -98,6 +98,7 @@
 <script src="src/expedition-equipment.js"></script>
 <script src="src/expedition-world.js"></script>
 <script src="src/expedition-cabinet-site.js"></script>
+<script src="src/expedition-village-services.js"></script>
 <script src="src/campaign-preview-3d.js"></script>
 <script src="src/expedition-wilderness-ambient.js"></script>
 <script src="src/expedition-neutral-npc-response.js"></script>
@@ -4259,7 +4260,11 @@ function openHomePanel(down=false){
     scheduleGameLoop();
   };
   const enter=()=>{
-    try{ExpeditionBunker.open(ExpeditionMode,vehicles,resume,()=>previewBattle.render.interiorPlayer(player),previewBattle.render.interiorKit(),previewBattle.render.makeLodger)}
+    const surface=previewBattle.render;
+    const cameraState={overview:surface.cameraView?.()==='wide',onChange(overview){
+      if(previewBattle?.render===surface)surface.setCameraView?.(overview?'wide':'near');
+    }};
+    try{ExpeditionBunker.open(ExpeditionMode,vehicles,resume,()=>surface.interiorPlayer(player),surface.interiorKit(),surface.makeLodger,cameraState)}
     catch(err){resume();message('地堡加载失败，已返回地面');console.error(err)}
   };
   if(down)enter();

@@ -16,6 +16,7 @@
   let scheduledEvents = 0;
   let lastEvent = 'none';
   let lastEventAt = 0;
+  let engineVehicle = null;
   let activeChannel = 'effects';
   const mix = {
     master: Number(localStorage.getItem('position_breakout_audio_master') ?? 1),
@@ -116,7 +117,7 @@
   }
 
   function noise(duration, volume, lowpass, pan = 0, delay = 0) {
-    if (!ensure()) return;
+    if (!ensure() || channelVolume() === 0) return;
     const now = context.currentTime + delay;
     const source = context.createBufferSource();
     source.buffer = noiseBuffer;
@@ -134,7 +135,7 @@
   }
 
   function tone(startFrequency, endFrequency, duration, volume, type = 'sine', pan = 0, delay = 0) {
-    if (!ensure()) return;
+    if (!ensure() || channelVolume() === 0) return;
     const now = context.currentTime + delay;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
@@ -204,9 +205,9 @@
     const s = spatial(effect, listener);
     const scale = Math.max(0.45, Math.min(1.5, (effect?.r || 80) / 95));
     withChannel('effects', () => {
-      noise(0.5 * scale, 0.62 * s.gain, 850 / scale, s.pan);
-      tone(72, 24, 0.55 * scale, 0.4 * s.gain, 'sine', s.pan);
-      noise(0.16, 0.2 * s.gain, 3800, s.pan, 0.025);
+      noise(0.095 * scale, 0.37 * s.gain, 2250 / scale, s.pan);
+      tone(91, 38, 0.30 * scale, 0.21 * s.gain, 'sine', s.pan, 0.008);
+      noise(0.52 * scale, 0.19 * s.gain, 790 / scale, s.pan, 0.027);
     });
   }
 
@@ -235,15 +236,17 @@
     recordEvent(`ui:${kind}`);
     withChannel('ui', () => {
     if (kind === 'pickup') {
-      tone(420, 650, 0.12, 0.09, 'sine');
-      tone(620, 880, 0.13, 0.07, 'sine', 0, 0.08);
+      tone(440, 550, 0.11, 0.11, 'triangle');
+      tone(659, 880, 0.17, 0.095, 'sine', 0, 0.075);
     } else if (kind === 'reload') {
       noise(0.045, 0.07, 5200);
       tone(310, 250, 0.06, 0.04, 'square', 0, 0.1);
     } else if (kind === 'warning') {
-      tone(180, 145, 0.2, 0.1, 'square');
+      tone(410, 330, 0.17, 0.074, 'triangle');
+      tone(340, 260, 0.19, 0.049, 'sine', 0, 0.10);
     } else {
-      tone(540, 680, 0.08, 0.055, 'sine');
+      tone(510, 690, 0.095, 0.050, 'sine');
+      tone(755, 720, 0.073, 0.021, 'triangle', 0, 0.036);
     }
     });
   }
@@ -257,7 +260,7 @@
     filter.type = 'bandpass';
     filter.frequency.value = 260;
     filter.Q.value = 0.5;
-    gain.gain.value = config.ambientVolume || 0.1;
+    gain.gain.value = 0;
     source.connect(filter);
     filter.connect(gain);
     gain.connect(master);
@@ -265,26 +268,35 @@
     ambient = { source, filter, gain };
   }
 
+  // Fictional vehicle sound: a soft motor bed and a separate surface layer.
   function createEngine() {
     const oscillator = context.createOscillator();
     const harmonic = context.createOscillator();
+    const body = context.createBiquadFilter();
+    const upper = context.createGain();
     const gain = context.createGain();
     const trackSource = context.createBufferSource();
     const trackFilter = context.createBiquadFilter();
     const trackGain = context.createGain();
-    oscillator.type = 'sawtooth';
-    harmonic.type = 'square';
-    oscillator.frequency.value = 48;
-    harmonic.frequency.value = 96;
+    oscillator.type = 'triangle';
+    harmonic.type = 'sine';
+    oscillator.frequency.value = 49;
+    harmonic.frequency.value = 103;
+    upper.gain.value = 0.19;
+    body.type = 'lowpass';
+    body.frequency.value = 200;
+    body.Q.value = 0.35;
     gain.gain.value = 0;
     trackSource.buffer = noiseBuffer;
     trackSource.loop = true;
     trackFilter.type = 'bandpass';
-    trackFilter.frequency.value = 920;
-    trackFilter.Q.value = 1.2;
+    trackFilter.frequency.value = 620;
+    trackFilter.Q.value = 0.8;
     trackGain.gain.value = 0;
-    oscillator.connect(gain);
-    harmonic.connect(gain);
+    oscillator.connect(body);
+    harmonic.connect(upper);
+    upper.connect(body);
+    body.connect(gain);
     gain.connect(master);
     trackSource.connect(trackFilter);
     trackFilter.connect(trackGain);
@@ -292,28 +304,38 @@
     oscillator.start();
     harmonic.start();
     trackSource.start();
-    engine = { oscillator, harmonic, gain, trackGain };
+    engine = { oscillator, harmonic, body, gain, trackFilter, trackGain, targets: {} };
+  }
+
+  function engineTarget(key, parameter, value, timeConstant) {
+    if (engine.targets[key] === value) return;
+    engine.targets[key] = value;
+    parameter.setTargetAtTime(value, context.currentTime, timeConstant);
   }
 
   function updateEngine(vehicle) {
-    if (!ensure() || !engine) return;
-    const now = context.currentTime;
-    const active = vehicle && !vehicle.dead;
+    const active = vehicle && !vehicle.dead && mode !== 'menu' && !document.hidden;
+    engineVehicle = active ? vehicle : null;
+    if (!engine) return;
     const moving = active && vehicle.stationary < 0.16;
     const heavy = active && ['hstv', 'm1', 't90m', 'bmpt'].includes(vehicle.type);
-    const frequency = active ? (heavy ? 46 : 62) * (moving ? 1.55 : 1) : 38;
-    engine.oscillator.frequency.setTargetAtTime(frequency, now, 0.08);
-    engine.harmonic.frequency.setTargetAtTime(frequency * 2.03, now, 0.08);
-    engine.gain.gain.setTargetAtTime(active ? (config.engineVolume || 0.22) * mix.engines * (moving ? 1 : 0.55) : 0, now, 0.12);
-    engine.trackGain.gain.setTargetAtTime((moving && heavy ? 0.085 : moving ? 0.035 : 0) * mix.engines, now, 0.08);
+    const air = active && vehicle.airborne;
+    const frequency = heavy ? (moving ? 61 : 48) : air ? (moving ? 74 : 53) : (moving ? 83 : 59);
+    const nominal = Math.min(0.18, Math.max(0, Number(config.engineVolume ?? 0.22) || 0));
+    const level = active ? nominal * mix.engines * (moving ? 0.52 : 0.23) : 0;
+    engineTarget('pitch', engine.oscillator.frequency, frequency, 0.19);
+    engineTarget('upperPitch', engine.harmonic.frequency, frequency * (air ? 2.9 : 2.08), 0.19);
+    engineTarget('body', engine.body.frequency, moving ? 285 : 170, 0.21);
+    engineTarget('surface', engine.trackFilter.frequency, heavy ? 430 : air ? 720 : 610, 0.22);
+    engineTarget('motorLevel', engine.gain.gain, level, active ? 0.18 : 0.065);
+    engineTarget('surfaceLevel', engine.trackGain.gain, moving ? (heavy ? 0.037 : air ? 0.016 : 0.024) * mix.engines : 0, 0.1);
   }
-
   function updateWorld(options = {}) {
     if (!ensure()) return;
     const now = context.currentTime;
     if (ambient) {
       ambient.filter.frequency.setTargetAtTime(options.zombieMode ? 150 : options.frontlineMode ? 330 : 250, now, 0.6);
-      ambient.gain.gain.setTargetAtTime((config.ambientVolume || 0.1) * mix.ambience * (mode === 'menu' ? 0.35 : 1), now, 0.5);
+      ambient.gain.gain.setTargetAtTime(Math.min(0.085, Math.max(0, Number(config.ambientVolume ?? 0.075) || 0)) * mix.ambience * (mode === 'menu' || document.hidden ? 0.28 : 1), now, 0.5);
     }
     if (options.zombieMode && options.enemyCount > 0 && now - lastZombieVoice > Math.max(1.8, 4.8 - options.enemyCount / 55)) {
       lastZombieVoice = now;
@@ -326,6 +348,7 @@
 
   function setMode(value) {
     mode = value || 'menu';
+    if (mode === 'menu') updateEngine(null);
   }
 
   async function unlock() {
@@ -360,6 +383,7 @@
     const normalized = Math.max(0, Math.min(1, Number(value)));
     if (!Number.isFinite(normalized)) return false;
     mix[name] = normalized;
+    if (engine && name === 'engines') updateEngine(engineVehicle);
     localStorage.setItem(`position_breakout_audio_${name}`, String(normalized));
     if (name === 'master' && master && context) {
       master.gain.setTargetAtTime(muted ? 0 : (config.defaultVolume || 0.68) * mix.master, context.currentTime, 0.04);
@@ -446,7 +470,19 @@
       void activateOrToggle(activationIntent);
     }
   }, { capture: true });
-  document.addEventListener('visibilitychange', updateButton);
+  // The game pauses by revealing #overlay before stopping its audio update loop.
+  // Watch the actual state transition (not Escape itself, which also closes map UI).
+  queueMicrotask(() => {
+    const overlay = document.querySelector('#overlay');
+    if (!overlay || typeof MutationObserver !== 'function') return;
+    new MutationObserver(() => {
+      if (!overlay.classList.contains('hidden')) updateEngine(null);
+    }).observe(overlay, { attributes: true, attributeFilter: ['class'] });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) updateEngine(null);
+    updateButton();
+  });
   document.addEventListener('click', event => {
     if (event.target.closest?.('.btn') && event.target.id !== 'audio-toggle') playUi('confirm');
   });

@@ -64,7 +64,7 @@
   const HY_SITE=['hy-site','hy-repairs'];
   const AIRFIELD_MODELS=['hangar','maintenance','barracks','service','tower','radome','dish','mast','fuel','aircraft','cargo','wall','guard-tower','gatehouse']
     .map(key=>'expedition-airfield-'+key);
-  const EXPEDITION_IDLE_MODELS=new Set(['expedition-npc-resident','expedition-npc-patrol','expedition-npc-clerk','expedition-infected']);
+  const EXPEDITION_IDLE_MODELS=new Set(['expedition-npc','expedition-npc-resident','expedition-npc-patrol','expedition-npc-clerk','expedition-infected']);
   const EXPEDITION_KEY='PreviewExpeditionAssetData';
   // Hunyuan high-poly runtime actors (zombie / villager / citizen / police) ship in their own offline
   // pack. When a name is present there it wins over the low-poly model of the same name in
@@ -224,13 +224,14 @@
       'ground',...PROP_MODELS,
     ];
     // These vehicle sidecars improve visuals only; the campaign has a low-detail 3D substitute.
-    return loadAssets([...new Set(names)],progress,{allowVehicleFallback:true}).then(library=>{
+    return loadAssets([...new Set(names)],progress,{allowVehicleFallback:true,selectedActor:selected||null}).then(library=>{
       if(selected&&!library.assets[selected])throw Error('出战角色模型未就绪，请重新选择或重试。');
+      if(mode==='expedition'&&!library.assets['expedition-terrain'])throw Error('远征地形未就绪，请重试。');
       return library;
     });
   }
 
-  async function loadAssets(names,progress,{allowVehicleFallback=false}={}){
+  async function loadAssets(names,progress,{allowVehicleFallback=false,selectedActor=null}={}){
     names=[...new Set([...names,...names.map(name=>detailedModels[name]).filter(Boolean)])];
     const isDetail=name=>name.endsWith('-hy3d')&&Object.hasOwn(sidecars,name);
     const isExpedition=name=>EXPEDITION_MODELS.includes(name);
@@ -240,7 +241,7 @@
     const pack=cached('pack',()=>loadVendor('campaign-preview-assets.js',()=>global.PreviewAssetData));
     // 只有请求了远征模型时才加载远征包，避免拖慢战役与样板的首帧。
     const expeditionPack=names.some(isExpedition)
-      ?cached('expedition-pack',()=>loadVendor('expedition-assets.js',()=>global[EXPEDITION_KEY],20000),25000)
+      ?cached('expedition-pack',()=>loadVendor('expedition-assets.js',()=>global[EXPEDITION_KEY],20000),25000).catch(()=>Object.create(null))
       :null;
     // Hunyuan high-poly actors: optional, so a missing pack only falls back to the low-poly models.
     const hy3dActorPack=names.some(name=>HY3D_ACTOR_MODELS.includes(name))
@@ -297,8 +298,8 @@
       }else if(AIRFIELD_MODELS.includes(name)){
         encoded=(await cached('expedition-airfield-pack',()=>loadVendor('expedition-airfield-assets.js',()=>global.PreviewExpeditionAirfieldData,5500),6500))[name];
       }else if(isExpedition(name)){
-        const hy3d=hy3dActorPack?await hy3dActorPack:null;
-        const hy3dBuilding=hy3dBuildingPack?await hy3dBuildingPack:null;
+        const hy3d=hy3dActorPack&&HY3D_ACTOR_MODELS.includes(name)?await hy3dActorPack:null;
+        const hy3dBuilding=hy3dBuildingPack&&HY3D_BUILDING_MODELS.includes(name)?await hy3dBuildingPack:null;
         encoded=(hy3d&&hy3d[name])??(hy3dBuilding&&hy3dBuilding[name])??(expeditionPack?(await expeditionPack)[name]:undefined);
       }else if(NATURE_MODELS.includes(name)){
         encoded=(await cached('nature-pack',()=>loadVendor('expedition-nature-assets.js',()=>global[NATURE_KEY],12000),15000))[name];
@@ -306,13 +307,13 @@
         encoded=(await cached('extra-pack',()=>loadVendor('expedition-extra-assets.js',()=>global[EXTRA_KEY],9000),12000))[name];
       }else encoded=name.startsWith('d01-')?
         (await cached('trench-d01',()=>loadVendor('campaign-preview-trench-d01.js',()=>global.PreviewTrenchD01)))[name]:
-        sidecars[name]?await loadSidecar(sidecars[name],optional(name)?5500:undefined):data[name];
+        sidecars[name]?await loadSidecar(sidecars[name],name===selectedActor?18000:optional(name)?5500:undefined):data[name];
       if(!encoded)throw new Error('模型不存在');
       const asset=await loader.parseAsync(decodeBytes(encoded).buffer,'');
       if(!asset.scene)throw new Error('模型场景为空');
       asset.scene.animations=asset.animations;
       return NATURE_MODELS.includes(name)||EXTRA_MODELS.includes(name)?normalizeNatureAsset(T,asset.scene):asset.scene;
-    },(HY_DISTRICTS.includes(name)||HY_SITE.includes(name))?24000:optional(name)?6500:undefined).finally(()=>progress?.(++settled,names.length))));
+    },(HY_DISTRICTS.includes(name)||HY_SITE.includes(name)||isExpedition(name))?24000:name===selectedActor?20000:optional(name)?6500:undefined).finally(()=>progress?.(++settled,names.length))));
     const failed=names.filter((name,index)=>results[index].status==='rejected'&&!optional(name));
     if(failed.length){
       const labels=failed.map(name=>modelLabels[name]||(name.startsWith('avatar-')?'出战角色':name.startsWith('soldier')?'步兵模型':name.startsWith('weapon')?'武器模型':name.startsWith('projectile')?'弹体模型':'建筑模型'));
@@ -345,14 +346,16 @@
       root.userData.expeditionNpc={id,asset:name};
       const profile=global.ExpeditionMode?.npcProfile?.(name);
       const idle=source.animations?.find(clip=>clip.name==='Idle')||null;
-      const move=profile?source.animations?.find(clip=>clip.name===profile.clip)||null:null;
+      const move=profile?(source.animations?.find(clip=>clip.name===profile.clip)||source.animations?.find(clip=>clip.name===(profile.clip==='Walk'?'Run':'Walk'))||null):null;
       const mixer=idle?new T.AnimationMixer(root):null;
       const idleAction=mixer&&idle?mixer.clipAction(idle):null;
       const moveAction=mixer&&move?mixer.clipAction(move):null;
-      if(idleAction)idleAction.setEffectiveWeight(1);
+      if(idleAction)idleAction.setEffectiveWeight(1).play();
       if(moveAction){moveAction.timeScale=profile.rate;moveAction.setEffectiveWeight(0);moveAction.play()}
       return {id,asset:name,root,mixer,idleAction,moveAction,blend:0};
     }
+    // The humanoid and Hunyuan rigs face +Z. The legacy walker and unknown rigs retain +X.
+    const npcForwardZ=new Set(['EX-N01_Rig','EX-UN01_Rig','EX-UN02_Rig','Expedition_Neutral_Humanoid','Z01_Hunyuan_walker']);
     function syncNpcActor(actor,dt){
       const npc=global.ExpeditionMode?.npcAt?.(actor.id);
       if(!npc)return;
@@ -375,7 +378,7 @@
       actor.root.rotation.x=(npc.impact||0)*.85-(npc.attackWindup>0?.045:0);
       actor.root.position.x=npc.x*SCALE;
       actor.root.position.z=npc.y*SCALE;
-      actor.root.rotation.y=-npc.angle;
+      actor.root.rotation.y=(npcForwardZ.has(actor.root.children[0]?.name)?Math.PI/2:0)-npc.angle;
       if(actor.mixer){
         // 0.25 s 左右的过渡，避免起步 / 停下时动作硬切。
         actor.blend=Math.max(0,Math.min(1,actor.blend+(npc.moving?dt*4:-dt*4)));
@@ -1505,10 +1508,17 @@
       return height;
     }
     function rigAsset(key, vehicle, detailed=false) {
-      if(vehicle&&!assets[key]&&(key==='civil-sedan'||key==='civil-humvee')){
-        const r=models.group(), paint=key==='civil-sedan'?0x668a9e:0xad8257;
+      // A missing optional patrol mesh must not send the entire expedition to 2D.
+      // Prefer the existing offline patrol car; keep a painted shell if both visuals fail.
+      const patrolFallback=vehicle&&key==='police'&&!detailed&&!assets[key];
+      if(vehicle&&!assets[key]&&(key==='civil-sedan'||key==='civil-humvee'||(patrolFallback&&!assets['expedition-police']))){
+        const r=models.group(), paint=patrolFallback?0xd8e2e8:key==='civil-sedan'?0x668a9e:0xad8257;
         models.box(r,paint,0,.31,0,1.85,.5,.88);
         models.box(r,paint,.02,.62,0,1.05,.43,.74);
+        if(patrolFallback){
+          models.box(r,0x1555aa,.02,.875,-.128,.13,.09,.25);
+          models.box(r,0xd32f39,.02,.875,.128,.13,.09,.25);
+        }
         for(const x of [-.57,.57])for(const z of [-.45,.45])models.ball(r,0x282727,x,.20,z,.22,.20,.12);
         return fitVehicle({root:r,pickHeight:.58,wheels:[],detailed:false},key,key+'-neutral-fallback');
       }
@@ -1520,7 +1530,7 @@
         });
         return fitVehicle(simplified,key,key+'-fallback');
       }
-      const source=detailed&&!key.startsWith('avatar-')?detailedModels[key]:key;
+      const source=patrolFallback?'expedition-police':detailed&&!key.startsWith('avatar-')?detailedModels[key]:key;
       const model=cloneAsset(source);
       const joint=global.InfantryAnimation.joints(model);
       if(vehicle){
@@ -1873,6 +1883,8 @@
       const cabinetSlots = assets[CABINET_ASSET] && cabinetGuide
         ? cabinetGuide.shortlist(world, seed, groundMeshHeight) : [];
       const coreX = layout.level.w, coreY = layout.level.h;
+      let villages = global.ExpeditionVillageRegistry?.create(seed, world, global.BattleCollision, assets);
+      let protectResume = true;
       const groups = new Map();
       const dataCache = new Map();
       const visited = new Set();
@@ -3120,7 +3132,7 @@
       function nearSettlement(x,y){
         return builtDistricts.some(b=>x>=b.x0-310&&x<b.x1+310&&y>=b.y0-310&&y<b.y1+310);
       }
-      function addProp(parent, object, covers, placeholderKinds, biome, geometries, placed, accept) {
+      function addProp(parent, object, covers, placeholderKinds, biome, geometries, placed, accept, village) {
         const palette = BIOME_PALETTE[biome] || BIOME_PALETTE.grassland;
         const scale = Number.isFinite(object.scale) ? Math.max(.65, Math.min(1.6, object.scale)) : 1;
         const x = object.x * SCALE, z = object.y * SCALE;
@@ -3173,26 +3185,34 @@
             const radius = guard * seat.fit;
             const under = walkUnder && shape.canopyBottom * model.scale * scale * seat.fit > 1.25;
             const cover = model.solid ? Math.max(6, Math.min(32, Math.round(under ? Math.min(7, radius) : radius))) : 0;
-            // Retain procedural tree IDs, placement, collision and felling. Only replace the visible mesh.
-            if(nativeMat&&hyPart('native_tree')&&(['tree','low-tree','jungle-tree'].includes(kind)||kind==='dead-tree'&&nearSettlement(seat.px,seat.py))
-              &&((seat.px>=-1100&&seat.px<2320&&seat.py>=-2880&&seat.py<256)
-                ||nearSettlement(seat.px,seat.py))){
-              const geo=hyPart('native_tree').geometry;
-              if(!geo.boundingBox)geo.computeBoundingBox();
-              const height=geo.boundingBox.max.y-geo.boundingBox.min.y;
-              const size=shape.height*model.scale*scale*seat.fit/height*(kind==="dead-tree" ? .55 : 1);
-              const matrix=new T.Matrix4().makeRotationY(rotation).scale(new T.Vector3(size,size,size));
-              matrix.setPosition(seat.px*SCALE,streamHeightAtGame(seat.px,seat.py)-.012,seat.py*SCALE);
-              (parent.userData.siteTrees??=[]).push(matrix);
-            }else flattenAsset(parent, model.name, seat.px * SCALE, streamHeightAtGame(seat.px, seat.py) - model.sink * seat.fit, seat.py * SCALE, rotation, model.scale * scale * seat.fit);
             placeholderKinds.model = (placeholderKinds.model || 0) + 1;
-            if (placed) placed.push({ x: seat.px, y: seat.py, r: radius });
-            if (cover > 0) covers.push({
+            const slot = { x: seat.px, y: seat.py, r: radius };
+            if (placed) placed.push(slot);
+            const body = cover > 0 ? {
               x: seat.px, y: seat.py, r: cover,
               footprint: { w: cover + 2, h: cover + 4 },
               angle: 0, hp: 999, ghost: true, stream: object.id, type: kind,
               height: assetHeightMetres(model.name, model.scale * scale * seat.fit),
-            });
+            } : null;
+            if (body) covers.push(body);
+            function drawSeat(px, py) {
+              seat.px = px;
+              seat.py = py;
+              // Retain procedural tree IDs, placement, collision and felling. Only replace the visible mesh.
+              if(nativeMat&&hyPart('native_tree')&&(['tree','low-tree','jungle-tree'].includes(kind)||kind==='dead-tree'&&nearSettlement(seat.px,seat.py))
+                &&((seat.px>=-1100&&seat.px<2320&&seat.py>=-2880&&seat.py<256)
+                  ||nearSettlement(seat.px,seat.py))){
+                const geo=hyPart('native_tree').geometry;
+                if(!geo.boundingBox)geo.computeBoundingBox();
+                const height=geo.boundingBox.max.y-geo.boundingBox.min.y;
+                const size=shape.height*model.scale*scale*seat.fit/height*(kind==="dead-tree" ? .55 : 1);
+                const matrix=new T.Matrix4().makeRotationY(rotation).scale(new T.Vector3(size,size,size));
+                matrix.setPosition(seat.px*SCALE,streamHeightAtGame(seat.px,seat.py)-.012,seat.py*SCALE);
+                (parent.userData.siteTrees??=[]).push(matrix);
+              }else flattenAsset(parent, model.name, seat.px * SCALE, streamHeightAtGame(seat.px, seat.py) - model.sink * seat.fit, seat.py * SCALE, rotation, model.scale * scale * seat.fit);
+            }
+            // Standard placement runs first. Only a blocking extra is rendered late.
+            if (!village?.defer(object, slot, body, wide * seat.fit, drawSeat)) drawSeat(seat.px, seat.py);
             return;
           }
           placeholderKinds.skipped = (placeholderKinds.skipped || 0) + 1;
@@ -3532,7 +3552,9 @@
         let roadSkipped = 0;
         // 装饰件避让表：先把地区成员与物资箱的长方体占地算进去，装饰件不会长进建筑里，也不会互相穿插。
         // 地区占 3×3 区块，成员可能落在相邻区块，所以按区块外扩 220 单位收集。
-        const occupancy = world.outerOccupancy ? world.outerOccupancy(seed) : [];
+        const village = villages?.beginChunk(seed, cx, cy);
+        const nativeOccupancy = world.outerOccupancy ? world.outerOccupancy(seed) : [];
+        const occupancy = village ? nativeOccupancy.concat(village.footprints) : nativeOccupancy;
         const placed = occupancy
           .filter(item => item.x > bounds.x0 - 220 && item.x < bounds.x1 + 220 && item.y > bounds.y0 - 220 && item.y < bounds.y1 + 220)
           .map(item => ({ x: item.x, y: item.y, r: (item.radius || 40) + 6, box: item.box }));
@@ -3551,8 +3573,9 @@
         const extras = world.generateChunkExtras ? world.generateChunkExtras(seed, cx, cy) : [];
         for (const object of extras) {
           if (reserved(object.x,object.y)||onGeneratedRoad(data,object.x,object.y)) { roadSkipped++; continue; }
-          addProp(props, object, covers, placeholderKinds, biome, geometries, placed, accept);
+          addProp(props, object, covers, placeholderKinds, biome, geometries, placed, accept, village);
         }
+        village?.flush(placed, covers, accept);
         batchProps(props, geometries);
         const trees=props.userData.siteTrees;
         if(trees?.length){
@@ -3599,9 +3622,10 @@
             if(id===WETLAND_DECK) wetlandDeckFloor=view.position;
           }
         }
+        const villageIds = villages?.mount(key, group, covers, { T, models, districtModel, districtViews, retireDistrict, scale:SCALE, height:streamHeightAtGame });
         terrain.add(group);
         const ids = [...data.objects, ...extras].map(object => object.id).concat(members.map(member => member.id));
-        groups.set(key, { key, cx, cy, ids, felledApplied: ids.filter(id => felledNow.has(id)), group, geometries, covers, data, biome, regionIds, members: members.length, mixers, npcActors, roofs, placeholderKinds, roadSkipped, ground: ground.mesh, groundSample:ground.sample });
+        groups.set(key, { key, cx, cy, ids, villageIds, felledApplied: ids.filter(id => felledNow.has(id)), group, geometries, covers, data, biome, regionIds, members: members.length, mixers, npcActors, roofs, placeholderKinds, roadSkipped, ground: ground.mesh, groundSample:ground.sample });
         visited.add(key);
         stats.loaded++;
         stats.peakActive = Math.max(stats.peakActive, groups.size);
@@ -3613,6 +3637,7 @@
         const record = groups.get(key);
         if (!record) return;
         for(const id of record.ids)retireDistrict(id);
+        if (record.villageIds) for(const id of record.villageIds)retireDistrict(id);
         terrain.remove(record.group);
         for (const mixer of record.mixers || []) {
           mixer.stopAllAction();
@@ -3643,6 +3668,15 @@
           if (!outsideCore(world.chunkBounds(cx, cy))) continue;
           desired.push({ key, cx, cy });
           if (!groups.has(key)) build(cx, cy);
+        }
+        if (protectResume && villages) {
+          // Old saves can load inside a newly occupied lot: prefer the old map for this
+          // session, without writing new coordinates or deleting any user progress.
+          protectResume = false;
+          if (!villages.protectsSpawn(gx, gy, [...groups.values()].flatMap(r=>r.covers))) {
+            villages = null;
+            for (const { key, cx, cy } of desired) { unload(key); build(cx, cy); }
+          }
         }
         const desiredKeys = new Set(desired.map(item => item.key));
         for (const key of [...groups.keys()]) if (!desiredKeys.has(key)) unload(key);
@@ -3677,6 +3711,7 @@
         syncAmbient(dt,gx,gy,covers);
         // 重建区块时 ID 可不变，碰撞体引用必须更新。
         if (!lastCovers || covers.length !== lastCovers.length || covers.some((c,i) => c !== lastCovers[i])) {
+          villages?.refresh(groups, covers);
           lastCovers = covers;
           global.ExpeditionMode?.setWorldCovers?.(covers);
         }
@@ -4064,8 +4099,10 @@
         approachDistance=Math.max(approachDistance,1-smooth01(Math.hypot(dx,dz)/270));
       }
       streetZoom+=(approachDistance-streetZoom)*(initialized?1-Math.exp(-dt*3):1);
-      // Keep the same walking scale; the alternate overview remains available for driving.
-      const distance=(view ? 17 : 14.8)+streetZoom*(view?6.6:driven?4.9:1.55);
+      // Keep the campaign lens in Expedition. Ease out slightly near dense blocks,
+      // especially while driving, without shrinking the actor as the district streams in.
+      const districtAllowance=phase==='expedition'?(view?(driven?3.3:2.2):(driven?2.6:.8)):(view?6.6:driven?4.9:1.55);
+      const distance=(view ? 17 : 14.8)+streetZoom*districtAllowance;
       const focusZ=followZ-2.15;
       camera.position.set(followX,followFloor+Math.sin(a)*distance,focusZ+Math.cos(a)*distance);
       camera.lookAt(followX,followFloor,focusZ);
@@ -4340,6 +4377,8 @@
       }),
       resume:()=>{lastFrame=measuredFrom=measuredFrames=0},
       toggleCamera:()=>{view=1-view;return PITCH[view];},
+       cameraView:()=>view===1?'wide':'near',
+       setCameraView:value=>{if(value==='near'||value==='wide')view=Number(value==='wide');return PITCH[view];},
     };
   }
 

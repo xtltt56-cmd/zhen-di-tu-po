@@ -3,7 +3,7 @@
 'use strict';
 let session=null;
 
-function open(mode,vehicles,resume,makePlayer,kit,makeLodger){
+function open(mode,vehicles,resume,makePlayer,kit,makeLodger,cameraState){
  if(session)throw Error('B1 already open');
  const T=global.PreviewThree;
  const hero=makePlayer();
@@ -13,16 +13,26 @@ function open(mode,vehicles,resume,makePlayer,kit,makeLodger){
  dialog.className='bunker';dialog.setAttribute('aria-label','地下地堡');
  dialog.innerHTML='<header><div><b>B1</b>　<strong data-area>地下避难层</strong>　<small></small></div><button>↑ 返回地面　Esc</button></header><section></section><footer><span>WASD 移动　·　滚轮缩放</span><button></button><span>点选目的地步行　·　F 交互</span></footer>';
  const host=dialog.querySelector('section'),info=dialog.querySelector('small'),use=dialog.querySelector('footer button');
- const camera=new T.OrthographicCamera(-12,12,8,-8,.1,90);
- camera.position.set(0,24,14);camera.lookAt(0,0,0);
+ const survey=new T.OrthographicCamera(-12,12,8,-8,.1,90);
+ const action=new T.PerspectiveCamera(44,1,.12,115);
+ let camera=survey;
+ let followX,followZ;
  renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));renderer.setClearColor(0x0a1419);
  const resources=new Set();
  const own=o=>{resources.add(o);return o};
  const finish=global.ShelterFinish.create(T,own);
  const topButton=dialog.querySelector('header button'),badge=dialog.querySelector('header b');
+ const viewButton=document.createElement('button');
+ viewButton.type='button';
+ viewButton.dataset.b1Camera='';
+ viewButton.textContent='地图视角';
+ viewButton.setAttribute('aria-pressed','true');
+ topButton.before(viewButton);
  const track=document.createElement('progress');track.max=1;track.setAttribute('aria-label','升降行程');host.append(track);
  let lift=null,ride=null,locals=null,rest=null;
  const keys=new Set(),player={x:0,z:4.18},tags=[];
+ // A steeper cutaway exposes more of the floor behind partitions.
+ const pitch=70*Math.PI/180, floorProjection=Math.sin(pitch);
  let idle=false,scene,level,frame,inside=false,last=0,settle=0,notice='',until=0;
  const nav=document.createElement('nav');nav.setAttribute('aria-label','区域引导');host.append(nav);
  const curtain=document.createElement('div');curtain.className='b1-loading';curtain.setAttribute('role','status');host.append(curtain);
@@ -80,6 +90,7 @@ function open(mode,vehicles,resume,makePlayer,kit,makeLodger){
      // Commit only once geometry, collision and the safe return anchor are available.
      dispose();current=next;scene=next.scene;layout=next.layout;locals=people;next=null;
      Object.assign(player,{x,z});actor.position.set(x,0,z);scene.add(actor);
+     followX=followZ=undefined;
      labels();size();settle=performance.now()+550;dialog.focus();
      dialog.dataset.station='';
      if(first&&!mode.state.b1)startRide(false);
@@ -97,28 +108,62 @@ function open(mode,vehicles,resume,makePlayer,kit,makeLodger){
    idle=false;
    const w=host.clientWidth,h=host.clientHeight;
    if(!w||!h||!layout)return;
-   const scale=Math.max(Math.min(w/(layout.w+2.4),h/(layout.h*.87+6.8)),Math.min(w/15,h/29))*zoom;
+   // Reserve edge room for doorway labels and the destination strip.
+   // No minimum-fit floor: it clipped both side rooms on a narrow display.
+   const safeWidth=w-Math.min(100,w*.24);
+   const safeHeight=h-Math.min(120,h*.23);
+   const scale=Math.min(safeWidth/(layout.w+1.6),safeHeight/(layout.h*floorProjection+2.8));
    renderer.setSize(w,h);
-   camera.right=w/(2*scale);camera.left=-camera.right;
-   camera.top=h/(2*scale);camera.bottom=-camera.top;
-   camera.updateProjectionMatrix();follow();
+   survey.right=w/(2*scale);survey.left=-survey.right;
+   survey.top=h/(2*scale);survey.bottom=-survey.top;
+   action.aspect=w/h;
+   survey.updateProjectionMatrix();action.updateProjectionMatrix();follow(0);
  }
- function follow(){
-   const clamp=(v,n)=>Math.sign(v)*Math.min(Math.abs(v),Math.max(0,n));
+ function follow(dt){
    const focus=rest?actor.position:player;
-   const x=clamp(focus.x,layout.w/2+1.3-camera.right);
-   const z=clamp(focus.z,layout.h/2+3-camera.top/.866)-.38;
-   camera.position.set(x,32,z+19.6);camera.lookAt(x,0,z);camera.updateMatrixWorld();
+   camera=zoom===1?survey:action;
+   if(camera===survey){
+     camera.position.set(0,32,.55+32/Math.tan(pitch));camera.lookAt(0,0,.55);
+   }else{
+     // Same FOV/north-up perspective as surface action. Indoor tilt is
+     // steeper so room partitions don't mask nearby routes.
+     const tilt=56*Math.PI/180;
+     const distance=(action.aspect<.8?16.3:14.8)*1.65/zoom;
+     const k=Number.isFinite(followX)&&dt>0?1-Math.exp(-dt*11):1;
+     const x=focus.x,z=focus.z-1.15;
+     followX=Number.isFinite(followX)?followX+(x-followX)*k:x;
+     followZ=Number.isFinite(followZ)?followZ+(z-followZ)*k:z;
+     camera.position.set(followX,Math.sin(tilt)*distance,followZ+Math.cos(tilt)*distance);
+     camera.lookAt(followX,0,followZ);
+   }
+   camera.updateMatrixWorld();
    tags.forEach((tag,i)=>{
      const q=layout.points[i],p=new T.Vector3(q.x,1.24,q.z-.56).project(camera);
      tag.style.left=(1+p.x)*50+'%';tag.style.top=(1-p.y)*50+'%';
      tag.hidden=!!rest||Math.abs(p.x)>.99||Math.abs(p.y)>.96||Math.hypot(q.x-player.x,q.z-player.z)<2.28;
    });
  }
- host.addEventListener('wheel',e=>{
-   if(!scene||ride||loading||inside||e.target.closest('nav'))return;
-   e.preventDefault();zoom=Math.min(3.15,Math.max(1,zoom*Math.exp(-e.deltaY*.001)));
+ function setZoom(value,notify=true){
+   const wasOverview=zoom===1;
+   zoom=value<1.14?1:Math.min(2.35,Math.max(1.22,value));
+   const overview=zoom===1;
+   viewButton.textContent=overview?'全局视角':'近景视角';
+   viewButton.setAttribute('aria-pressed',String(overview));
+   viewButton.title=overview?'点击切换近景':'点击返回全局';
+   if(notify&&overview!==wasOverview)cameraState?.onChange?.(overview);
    size();
+ }
+ setZoom(cameraState?.overview===true?1:1.65,false);
+ viewButton.onclick=()=>{
+   if(!scene||ride||loading||inside||rest)return;
+   setZoom(zoom===1?1.65:1);dialog.focus();
+ };
+ host.addEventListener('wheel',e=>{
+   if(!scene||ride||loading||inside||rest||e.target.closest('nav'))return;
+   e.preventDefault();
+   const unit=e.deltaMode===1?16:e.deltaMode===2?host.clientHeight:1;
+   if(zoom===1&&e.deltaY<0)setZoom(1.65);
+   else setZoom(zoom*Math.exp(-e.deltaY*unit*.001));
  },{passive:false});
  function station(){
    return layout?.points.find(q=>q.level<=level&&Math.hypot(q.x-player.x,q.z-player.z)<1.46);
@@ -329,7 +374,7 @@ function open(mode,vehicles,resume,makePlayer,kit,makeLodger){
   actor.position.set(player.x,0,player.z);
   actor.updateMatrixWorld(true);
   hero.motion?.update(dt||1/60,{dx:player.x-x0,dz:player.z-z0});
-  follow();const target=station();
+  follow(dt);const target=station();
   living.hidden=target?.key!=='rest';
   const rider=rows.find(o=>o.layer==='lift');
   const text='Lv.'+level+'　'+life.clock(minute)+'　'+(rider?rider.name+' '+rider.action+' '+Math.floor(rider.progress*100)+'%':'');
@@ -362,6 +407,7 @@ function open(mode,vehicles,resume,makePlayer,kit,makeLodger){
    if(e.code==='Escape'){e.preventDefault();if(!e.repeat)exit();return}
    if(ride){if(e.code!=='Tab')e.preventDefault();return}
    if(rest){e.preventDefault();return}
+   if(e.code==='KeyC'){e.preventDefault();if(!e.repeat)setZoom(zoom===1?1.65:1);return}
    if(e.code==='KeyR'){e.preventDefault();if(!e.repeat)openLife();return}
    if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)interact()}
    if(['KeyW','KeyS','KeyA','KeyD'].includes(e.code)){e.preventDefault();walk=null;keys.add(e.code)}
