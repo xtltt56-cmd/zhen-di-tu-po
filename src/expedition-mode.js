@@ -9,19 +9,23 @@
   const BACKUP_KEY_V1 = SAVE_KEY_V1 + '_backup';
   // v2 使用独立键：旧 v1 入口和旧档保持可读，v2 只记录种子、版本、位置、迷雾、
   // 玩家造成的变化、背包和任务状态，不保存整张生成地图。
-  const SAVE_KEY = 'expedition_freeroam_save_v2';
-  const BACKUP_KEY = SAVE_KEY + '_backup';
+  const SAVE_KEY_BASE = 'expedition_freeroam_save_v2';
   const SCHEMA = 2;
   const home = global.ExpeditionBase;
   const DEFAULT_SEED = 20261205;
   // 内测种子入口：只为新档指定种子。已有进度始终绑定原世界，包含种子 0。
-  let seedQuery = NaN;
+  let seedQuery = NaN, seedSlot=NaN;
   try {
     const rawSeed = new URLSearchParams(global.location?.search || '').get('seed');
     seedQuery = /^\d+$/.test(rawSeed) ? Number(rawSeed) : NaN;
+    const slot=new URLSearchParams(global.location?.search||'').get('worldSlot');
+    seedSlot=/^\d+$/.test(slot)?Number(slot):NaN;
   } catch { /* Node 夹具无 URLSearchParams */ }
   const validSeed = n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
-  const initialSeed = validSeed(seedQuery) ? seedQuery : DEFAULT_SEED;
+  const isolatedSlot = validSeed(seedSlot);
+  const initialSeed = isolatedSlot?seedSlot:validSeed(seedQuery)?seedQuery:DEFAULT_SEED;
+  const SAVE_KEY = SAVE_KEY_BASE+(isolatedSlot?':seed:'+seedSlot:'');
+  const BACKUP_KEY = SAVE_KEY+'_backup';
   let worldSeed = initialSeed;
   const GENERATOR_VERSION = global.ExpeditionWorld?.GENERATOR_VERSION || 'expedition-procgen-2.0.0';
   const UNIT = global.SceneScale.worldUnit;
@@ -293,7 +297,7 @@
       trip: 0, stored: 0, scrap: 0, coins: 0, repairKits: 0,
       picked: [], dismantled: [], bridgeRepaired: false, toolTaken: false, shopBought: [],
       explored: [], lastDeposit: null, completedTrips: 0, failedTrips: 0, lastFailure: null,
-      visitedRegions: [], visitedBiomes: [],
+      visitedRegions: [], visitedBiomes: [], settlementsVisited: [],
       felled: [], treeHp: {}, infectedCivilians: {}, defeatedNpcs: [],
     };
   }
@@ -312,6 +316,7 @@
     // 外围到访记录是二期新增的可选字段：旧档没有就按空数组补齐，不影响原有进度。
     next.visitedRegions = Array.isArray(next.visitedRegions) ? next.visitedRegions.filter(id => typeof id === 'string') : [];
     next.visitedBiomes = Array.isArray(next.visitedBiomes) ? next.visitedBiomes.filter(id => typeof id === 'string') : [];
+    next.settlementsVisited=Array.isArray(next.settlementsVisited)?[...new Set(next.settlementsVisited.filter(id=>typeof id==='string'&&dynamicSeedId(id,next.seed)&&!id.includes('/')))]:[];
     // 砍伐记录同样是可选字段：旧档没有就按空补齐，不影响原有进度。
     next.felled = Array.isArray(next.felled) ? next.felled.filter(id => typeof id === 'string') : [];
     next.treeHp = next.treeHp && typeof next.treeHp === 'object' && !Array.isArray(next.treeHp)
@@ -321,12 +326,13 @@
     next.defeatedNpcs = Array.isArray(next.defeatedNpcs)
       ? [...new Set(next.defeatedNpcs.filter(id => typeof id === 'string' && (
           /^[a-z0-9][a-z0-9-]{0,95}$/.test(id) ||
+          (dynamicSeedId(id,next.seed)) ||
           (id.startsWith(ambientPrefix) && /^-?\d+,-?\d+\/\d+$/.test(id.slice(ambientPrefix.length))))))]
       : [];
     const conversions = next.infectedCivilians;
     next.infectedCivilians = conversions && typeof conversions === 'object' && !Array.isArray(conversions)
       ? Object.fromEntries(Object.entries(conversions).filter(([id, entry]) =>
-          /^[a-z0-9][a-z0-9-]{0,95}$/.test(id) && entry?.seed === next.seed &&
+          (/^[a-z0-9][a-z0-9-]{0,95}$/.test(id) || (dynamicSeedId(id,next.seed))) && entry?.seed === next.seed &&
           [entry.x, entry.y, entry.angle].every(Number.isFinite)))
       : {};
     if (!next.position || !Number.isFinite(next.position.x) || !Number.isFinite(next.position.y)) next.position = null;
@@ -376,7 +382,7 @@
     }
     // 只有从未建立 v2 时才迁移 v1；v1 键保留不动，旧入口仍可读旧档。
     try {
-      const legacy = localStorage.getItem(SAVE_KEY_V1);
+      const legacy = isolatedSlot?null:localStorage.getItem(SAVE_KEY_V1);
       if (legacy) {
         const decoded = decode(legacy);
         lastSaveError = '已从 v1 远征档迁移到 v2（v1 原档保留）';
@@ -481,21 +487,75 @@
     outerCache.stations = stations;
     return outerCache;
   }
+
+  const dynamicId = id => /^os[23]:\d+:-?\d+,-?\d+(?:\/[a-z0-9-]+)?$/.test(id);
+  const dynamicSeedId=(id,seed)=>dynamicId(id)&&id.split(':',3)[1]===String(seed);
+  function allOuterData() {
+    const fixed=outerData(),world=global.ExpeditionWorld;
+    const discovered=world?.discoveredSettlements?.(worldSeed,state?.settlementsVisited)||[];
+    return discovered.length?{...fixed,layouts:fixed.layouts.concat(discovered)}:fixed;
+  }
+  let dynamicKey='',nearSettlements=[],dynamicLoot=[];
+  function refreshDynamic(player) {
+    const world=global.ExpeditionWorld;
+    if(!player||!world?.settlementsNear)return false;
+    const {cx,cy}=world.chunkOf(player.x,player.y), key=worldSeed+':'+world.chunkKey(cx,cy);
+    if(key===dynamicKey)return false;
+    dynamicKey=key;
+    const local=world.settlementsNear(worldSeed,(cx+.5)*world.CHUNK_SIZE,(cy+.5)*world.CHUNK_SIZE,world.CHUNK_SIZE*2);
+    nearSettlements=local;
+    dynamicLoot=local.flatMap(site=>site.crates);
+    const keep=new Set();
+    for(const site of local)for(const m of site.members){
+      if(!NPC_ASSETS.has(m.asset))continue;
+      keep.add(m.id);
+      if(!npcState.has(m.id))restoreNpc(m);
+    }
+    for(const id of npcState.keys())if(dynamicId(id)&&!keep.has(id))npcState.delete(id);
+    npcCoverVersion=-1;
+    return true;
+  }
+  function protectDynamicResume(player){
+    const w=global.ExpeditionWorld,c=global.BattleCollision;
+    if(!c||!w?.settlementsNear)return;
+    const near=w.settlementsNear(worldSeed,player.x,player.y,230);
+    const shapes=near.flatMap(s=>s.members.filter(m=>m.cover&&!NPC_ASSETS.has(m.asset)).map(m=>c.shape({
+      x:m.x,y:m.y,footprint:m.box,angle:m.angle,r:m.radius
+    })));
+    const clear=point=>shapes.every(shape=>c.clearance(point,shape)>(player.r||14));
+    if(clear(player))return;
+    for(let d=18;d<=216;d+=18)for(let i=0;i<16;i++){
+      const a=i*Math.PI/8,point={x:player.x+d*Math.cos(a),y:player.y+d*Math.sin(a)};
+      if(clear(point)){player.x=point.x;player.y=point.y;return;}
+    }
+    const site=near[0];
+    if(site&&clear(site)){player.x=site.x;player.y=site.y;}
+  }
+  function dynamicSite(id){return global.ExpeditionWorld?.settlementById?.(worldSeed,id)?.crates.find(s=>s.id===id);}
+  function nearbyLoot(player){
+    const w=global.ExpeditionWorld;
+    if(!player||!w?.settlementsNear)return [];
+    const p=w.chunkOf(player.x,player.y);
+    if(dynamicKey===worldSeed+':'+w.chunkKey(p.cx,p.cy))return dynamicLoot;
+    return w.settlementsNear(worldSeed,player.x,player.y,w.CHUNK_SIZE*2).flatMap(s=>s.crates);
+  }
+
   let lastWhere = null;
   function outerSummary() {
     const data = outerData();
     return {
       crates: data.sites.length,
       waiting: data.sites.filter(waiting).length,
-      regionsTotal: 8,
+      regionsTotal: global.ExpeditionWorld.CORE_REGIONS.length + global.ExpeditionWorld.OUTER_REGIONS.length,
       regionsVisited: state ? state.visitedRegions.length : 0,
+      settlementsDiscovered: state?.settlementsVisited?.length||0,
       biomesTotal: 6,
       biomesVisited: state ? state.visitedBiomes.length : 0,
     };
   }
 
   function activePickups() {
-    return [...stageSites(), ...outerData().sites].filter(waiting)
+    return [...stageSites(), ...outerData().sites,...nearbyLoot(runtime?.player)].filter(waiting)
       .map(site => ({ id: site.id, x: site.x, y: site.y, type: 'supply', active: true, r: 15, site }));
   }
   function inRiver(x, y) {
@@ -689,13 +749,16 @@
     npcCoverVersion = -1;
     defeatedNpcs = new Set(state.defeatedNpcs);
     for (const [body, original] of coreNpcBodies) Object.assign(body, original);
-    for (const site of npcSites()) {
+    for (const site of npcSites()) restoreNpc(site);
+    dynamicKey='';
+  }
+  function restoreNpc(site) {
       const profile = NPC_PROFILE[site.asset];
-      if (!profile) continue;
+      if (!profile) return;
       npcState.set(site.id, {
         id: site.id, asset: site.asset, profile, faction:site.faction,
-        homeX: site.x, homeY: site.y, homeAngle: site.angle,
-        x: site.x, y: site.y, angle: site.angle,
+        homeX: site.x, homeY: site.y, homeAngle: site.angle || 0,
+        x: site.x, y: site.y, angle: site.angle || 0,
         targetX: site.x, targetY: site.y, hasTarget: false,
         // 用 id 做种子错开初始等待，避免同一帧所有 NPC 一起起步。
         wait: .4 + ((site.x * 7 + site.y * 13) % 20) / 10, moving: false,
@@ -705,7 +768,6 @@
         applyInfection(npc, state.infectedCivilians[site.id]);
       }
       if (isNpcDefeated(site.id)) Object.assign(npc, { dead: true, hp: 0, reaction: 'down' });
-    }
   }
   // 外围 NPC 的碰撞盒由 3D 层按区块生成后整体替换，核心区 NPC 的碰撞盒写死在 covers 里。
   // 这里缓存「id → 碰撞盒」的引用，每帧只改它们的 x / y，碰撞就跟着人走；区块重建后重新链接。
@@ -883,7 +945,7 @@
       const near=playerAlive&&Math.hypot(player.x-n.x,player.y-n.y)<130&&sight(n,player);
       decision=R.decide(profile,{playerOnFoot:playerAlive&&!player.inVehicle,playerNearby:near,
         playerWeaponStatus:status,playerId:'current-player',
-        protectedSite:!!global.ExpeditionWorld?.regionAtPoint?.(n.x,n.y),
+        protectedSite:!!global.ExpeditionWorld?.regionAtPoint?.(n.x,n.y,worldSeed),
         threat:n.alarmed>0&&n.attackerId==='current-player'&&playerAlive?
           {id:'current-player',nearby:near,imminent:true}:undefined});
       if(decision.targetId==='current-player')target=player;
@@ -1055,6 +1117,8 @@
       }
       if (Number.isFinite(state.position.angle)) options.player.angle = state.position.angle;
     }
+    // Old save positions remain unchanged unless a new settlement building occupies the exact point.
+    if(state.position&&options.player)protectDynamicResume(options.player);
     // Publish the restored NPC's collider before the first movement/render frame.
     linkNpcCovers();
     if (state.position && options.player) {
@@ -1139,8 +1203,9 @@
   function objective() {
     const result = objectiveCore();
     if (state.trackedSite && !carriedCount()) {
-      const target=[...stageSites(),...outerData().sites].find(s=>s.id===state.trackedSite && waiting(s));
-      if (target && (!target.region || state.baseLevel===4 && state.visitedRegions.includes(target.region)
+      const dynamicTarget=dynamicSite(state.trackedSite||"");
+      const target=[...stageSites(), ...outerData().sites,...(dynamicTarget?[dynamicTarget]:[])].find(s=>s.id===state.trackedSite && waiting(s));
+      if (target && (!target.region || state.baseLevel===4 && (state.visitedRegions.includes(target.region)||state.settlementsVisited.includes(target.region))
           && state.explored.includes(Math.floor(target.x/200)+','+Math.floor(target.y/200)))) {
         result.title='追踪 · '+target.name;
         result.target=target;
@@ -1198,7 +1263,7 @@
     player.y = base.y;
     runtime.setPickups(activePickups());
     runtime.refresh();
-    const name = [...stageSites(), ...outerData().sites].find(site => site.id === lostId)?.name;
+    const name = ([...stageSites(), ...outerData().sites].find(site => site.id === lostId)||dynamicSite(lostId||''))?.name;
     message(`已紧急撤回基地 · ${name ? '遗落 ' + name + '，可返回拾回' : '未损失物资'} · 仓库与设施保留`);
     return true;
   }
@@ -1228,6 +1293,7 @@
     const delta = lastUpdateAt === null ? 0 : Math.max(0, Math.min(100, now - lastUpdateAt));
     lastUpdateAt = now;
     if(state.life&&player.hp>0&&!global.document?.hidden)state.life.minute+=delta/1000;
+    if(refreshDynamic(player))runtime?.setPickups(activePickups());
     stepNpcs(delta / 1000);
     if (player.hp <= 0) return;
     if (inExposureArea(player)) {
@@ -1245,7 +1311,7 @@
       pickUp(site);
     }
     // 外围物资任何时候都可拾取；外圈河面不参与碰撞，所以不需要绕河判定。
-    for (const site of outerData().sites) {
+    for (const site of [...outerData().sites,...dynamicLoot]) {
       if (!waiting(site) || Math.hypot(player.x - site.x, player.y - site.y) > (global.ExpeditionRoster?.current.reach ?? 34)) continue;
       pickUp(site);
     }
@@ -1253,7 +1319,9 @@
     const where = whereAt(player);
     if (where) {
       lastWhere = where;
-      if (where.region && !state.visitedRegions.includes(where.region)) state.visitedRegions.push(where.region);
+      if(where.region){const visited=dynamicId(where.region)?state.settlementsVisited:state.visitedRegions;
+        if(!visited.includes(where.region))visited.push(where.region);
+      }
       if (!where.inCore && !state.visitedBiomes.includes(where.biome)) state.visitedBiomes.push(where.biome);
     }
     // 探索迷雾：按 200 单位网格记录已走过区域。
@@ -1276,6 +1344,7 @@
       action: () => (carriedCount() > 0 ? 'dismantle' : null),
       text: () => (carriedCount() > 0 ? `工厂拆解台 · 拆解 1 件物资 → 废料 +1（背包 ${carriedCount()}）` : '工厂拆解台 · 背包为空'),
     },
+    'military-soviet': { action: () => null, text: () => '苏军军事基地 · 警戒营区' },
     military: { action: () => null, text: () => '军事基地 · 值守亭：沿主路可到跑道、机库及北侧雷达区，物资箱在营区和后勤区' },
     wasteland: { action: () => null, text: () => '荒野补给棚 · 可在这里歇脚，碎石场还有物资' },
     infected: { action: () => null, text: () => '感染区 · 危险标识：拿上物资尽快撤离' },
@@ -1458,6 +1527,10 @@
   // 出战准备（简报）页专用：只读地按存档推演一遍开局状态。
   // 不写盘、不改运行态：临时借用运行态变量算完目标、定位与待拾取清单后立刻还原，
   // begin() 仍会自己 load()，因此简报页看到的内容与真正开局的判定完全一致。
+  function prepareRoads() {
+    const seed=briefing().state.seed;
+    return global.ExpeditionWorld?.prepareRoadConnections?.(seed)||Promise.resolve(false);
+  }
   function briefing() {
     const saved = load();
     const previousSeed = worldSeed;
@@ -1465,7 +1538,7 @@
       ? { x: saved.position.x, y: saved.position.y, angle: Number.isFinite(saved.position.angle) ? saved.position.angle : 0 }
       : null;
     let archived = false;
-    try { archived = !!localStorage.getItem(SAVE_KEY) || !!localStorage.getItem(BACKUP_KEY) || !!localStorage.getItem(SAVE_KEY_V1); } catch { /* ignore */ }
+    try { archived = !!localStorage.getItem(SAVE_KEY) || !!localStorage.getItem(BACKUP_KEY) || (!isolatedSlot && !!localStorage.getItem(SAVE_KEY_V1)); } catch { /* ignore */ }
     const keep = { state, phase, lastWhere, runtime };
     const noop = () => {};
     try {
@@ -1476,6 +1549,8 @@
       runtime = pos ? { player: pos, setCovers: noop, setPickups: noop, refresh: noop, onFelled: noop } : null;
       lastWhere = pos ? whereAt(pos) : null;
       const data = outerData();
+      if(global.document)global.ExpeditionWorld?.prepareRoadConnections?.(saved.seed)
+        ?.catch(error=>global.console?.warn?.('远征路网预热失败，出战时会重试',error));
       return {
         state: saved, carried: carriedCount(), phase, position: pos, where: lastWhere,
         objective: objective(), outer: outerSummary(),
@@ -1483,7 +1558,7 @@
         lastSaveError, archived,
         stage: stageSites().map(site => ({ id: site.id, name: site.name, x: site.x, y: site.y, waiting: waiting(site) })),
         pickups: activePickups().map(p => ({ id: p.id, x: p.x, y: p.y, name: p.site.name })),
-        stations: data.stations, regions: data.layouts,
+        stations: data.stations, regions: allOuterData().layouts,
       };
     } finally {
       selectWorld(previousSeed);
@@ -1539,8 +1614,8 @@
       navigation: { entry: base, approach: village, objective: landing, exit: depot, landmarks: [base, village, landing, depot], route: road },
       isAirborne: () => false,
     }),
-    homeReport, manage, household, canManage, begin, update, interact, promptFor, deposit, nextTrip, settleDefeat, snapshot, briefing, objective, probe,
-    where: whereAt, outer: () => outerData(), outerSummary,
+    homeReport, manage, household, canManage, begin, update, interact, promptFor, deposit, nextTrip, settleDefeat, snapshot, briefing, prepareRoads, objective, probe,
+    where: whereAt, outer: allOuterData, outerSummary,
     covers: coversNow, fixedCovers: fixedCoversNow, pickups: activePickups, setWorldCovers,
     felled: felledIds, chopTarget, vehicles: vehicleSites, vehicleSiteIds, crushableByVehicle, crush,
     npcs: () => [...npcState.values()].map(npc => ({
@@ -1569,7 +1644,7 @@
       } : undefined,
     }),
     hasSave: () => { try { return !!localStorage.getItem(SAVE_KEY) || !!localStorage.getItem(BACKUP_KEY); } catch { return false; } },
-    hasLegacySave: () => { try { return !!localStorage.getItem(SAVE_KEY_V1); } catch { return false; } },
+    hasLegacySave: () => { try { return !isolatedSlot && !!localStorage.getItem(SAVE_KEY_V1); } catch { return false; } },
     clearSave: () => { try { persistDisabled = true; localStorage.removeItem(SAVE_KEY); localStorage.removeItem(BACKUP_KEY); } catch { /* ignore */ } },
     reset: () => {
       state = fresh(); worldCovers = []; phase = 'outbound';

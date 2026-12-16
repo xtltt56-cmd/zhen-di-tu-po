@@ -7,8 +7,8 @@
   const enableExpeditionPreview = true; // release-channel-marker
   const modes = [
     { id: 'expedition', name: '自由远征', icon: 'expedition', action: '开始远征', primary: true,
-      description: '从自己的基地出发，沿路标走到村镇和河岸栈桥，带回物资入库；核心区之外还有六处地区与六类地貌。',
-      details: '主玩法 · 独立远征存档 · 外围六地区 / 六地貌', controls: 'WASD 移动 · 空格跳跃 · F 交互/砍树 · T 地图 · Esc 暂停' },
+      description: '从自己的基地出发，沿路标走到村镇和河岸栈桥，带回物资入库；沿途有固定地标，向外还会遇见按世界种子生成的聚落。',
+      details: '主玩法 · 独立远征存档 · 固定地标 · 外围聚落 · 六类地貌', controls: 'WASD 移动 · 空格跳跃 · F 交互/砍树 · T 地图 · Esc 暂停' },
     { id: 'campaign', name: '战役行动', icon: 'tank', target: 'start', action: '开始行动',
       description: '亲自进入战场，驾驶载具完成九关突围任务。',
       details: '9 个关卡 / 单人作战 / 自动存档', controls: 'WASD 移动 · 鼠标射击 · F 互动' },
@@ -84,7 +84,24 @@
       expedition = document.createElement('dialog');
       expedition.className = 'home-expedition-dialog';
       expedition.setAttribute('aria-labelledby', 'expedition-heading');
-      expedition.innerHTML = '<p class="expedition-kicker">主玩法</p><h2 id="expedition-heading">自由远征</h2><p>从基地出发，沿路标走到村镇和河岸栈桥，拾取物资后返回基地入库；核心区之外还有六处地区与六类地貌可以继续探索。</p><ol><li><strong>基地整备</strong><span>从自己的基地轻装出发。</span></li><li><strong>探索搜集</strong><span>沿路标到村镇、河岸栈桥拾取物资，再深入外围六地区。</span></li><li><strong>撤离带回</strong><span>把物资带回基地，在回收终端入库。</span></li></ol><div class="expedition-launch-row"><button type="button" class="home-action primary" id="expedition-start">开始远征</button><form method="dialog"><button autofocus class="home-action">返回主菜单</button></form></div>';
+      expedition.innerHTML = '<p class="expedition-kicker">主玩法</p><h2 id="expedition-heading">自由远征</h2><p>从基地出发，沿路标走到村镇和河岸栈桥，拾取物资后返回基地入库；核心区外可探索固定地标与按世界种子生成的聚落。</p><ol><li><strong>基地整备</strong><span>从自己的基地轻装出发。</span></li><li><strong>探索搜集</strong><span>沿路标到村镇、河岸栈桥拾取物资，再深入外围寻找新聚落。</span></li><li><strong>撤离带回</strong><span>把物资带回基地，在回收终端入库。</span></li></ol><div class="expedition-launch-row"><button type="button" class="home-action primary" id="expedition-start">开始远征</button><form method="dialog"><button autofocus class="home-action">返回主菜单</button></form></div>';
+      const options=document.createElement('details');
+      options.innerHTML='<summary>种子世界（独立存档）</summary><p id="expedition-slot-info"></p><div class="expedition-launch-row"><label>种子 <input id="expedition-world-seed" type="text" inputmode="numeric" maxlength="10" placeholder="0–4294967295"></label><button id="expedition-seed-random" class="home-action" type="button">抽取种子</button><button id="expedition-seed-open" class="home-action" type="button">进入种子世界</button><button id="expedition-main-slot" class="home-action" type="button" hidden>回主世界</button></div><p id="expedition-seed-status" role="status"></p>';
+      const url=new URL(location.href),slot=url.searchParams.get('worldSlot');
+      const valid=/^\d+$/.test(slot||'')&&Number(slot)<=0xffffffff;
+      const field=options.querySelector('#expedition-world-seed');
+      options.querySelector('#expedition-slot-info').textContent=valid?'当前独立世界：种子 '+slot+'。普通开始会继续此世界。':'当前为主世界。打开其他种子不会覆盖主世界进度。';
+      if(valid)options.open=true;
+      if(valid)field.value=slot;
+      const route=v=>{const next=new URL(location.href);next.searchParams.delete('seed');next.searchParams.delete('fromDaily');if(v===null)next.searchParams.delete('worldSlot');else next.searchParams.set('worldSlot',String(v));location.assign(next.href);};
+      options.querySelector('#expedition-seed-random').onclick=()=>{field.value=String(crypto.getRandomValues(new Uint32Array(1))[0]);};
+      options.querySelector('#expedition-seed-open').onclick=()=>{
+        if(!/^\d{1,10}$/.test(field.value.trim())||Number(field.value)>0xffffffff){options.querySelector('#expedition-seed-status').textContent='请输入 0 到 4294967295 的整数。';return;}
+        route(Number(field.value));
+      };
+      const back=options.querySelector('#expedition-main-slot');
+      back.hidden=!valid;back.onclick=()=>route(null);
+      expedition.appendChild(options);
       home.appendChild(expedition);
     }
     const arcade=document.createElement('dialog');

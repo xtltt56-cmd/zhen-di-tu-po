@@ -30,7 +30,7 @@
   ];
   const TIPS = [
     '背包里的物资要带回基地，在回收终端按 F 入库才算数：每件入库同时进仓库、废料 +1、货币 +4。',
-    '外围六地区各占 3×3 区块，六类地貌连成一片；地图只显示走过的地方，物资箱与交互站要走到才出现。',
+    '固定地标之外还能逐步发现新的种子聚落；地图保留探索记录，未到访的随机地点不会提前显示。',
     '工作台用 2 废料制作修理包，拆解台拆 1 件物资得 1 废料，摊亭 12 货币卖修理包；修好栈桥可直达东岸，否则走南侧绕行道。',
     '远征独立存档，与战役进度互不影响。第二趟起进入警戒区会暴露，失败只丢掉背包里最后一件物资，遗落物可返回拾回。',
   ];
@@ -112,7 +112,7 @@
 
     const bars = [
       progress('已探索', null, `${(s.explored || []).length} 格`, ''),
-      progress('地区', outer.regionsVisited / (outer.regionsTotal || 8), `${outer.regionsVisited} / ${outer.regionsTotal}`, 'exp-gold'),
+      progress('固定地区', outer.regionsVisited / (outer.regionsTotal || 8), `${outer.regionsVisited} / ${outer.regionsTotal}`, 'exp-gold'),
       progress('地貌', outer.biomesVisited / (outer.biomesTotal || 6), `${outer.biomesVisited} / ${outer.biomesTotal}`, 'exp-mint'),
       progress('外围物资', (outer.crates - outer.waiting) / (outer.crates || 1), `已拾 ${outer.crates - outer.waiting} / ${outer.crates}`, 'exp-crate'),
     ].join('');

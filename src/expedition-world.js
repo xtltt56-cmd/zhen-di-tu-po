@@ -1109,7 +1109,13 @@
     airfieldRect('yellow',x,-344,x+2,-286);
   }
 
+  const SOVIET_AREA = Object.freeze({x0:-4224,x1:-3200,y0:-3200,y1:-2176});
+  function sovietContains(x,y,m=0){const a=SOVIET_AREA;return x>=a.x0-m&&x<=a.x1+m&&y>=a.y0-m&&y<=a.y1+m;}
+  airfieldRect('apron',-4090,-3020,-3320,-2330);
+  airfieldRect('yellow',-3900,-2673,-3524,-2669);
+  airfieldRect('yellow',-3900,-2902,-3524,-2898);
   function airfieldContains(x,y) {
+    if(sovietContains(x,y))return true;
     let inside=false;
     for (let i=0,j=AIRFIELD_PERIMETER.length-1;i<AIRFIELD_PERIMETER.length;j=i++) {
       const [ax,ay]=AIRFIELD_PERIMETER[i], [bx,by]=AIRFIELD_PERIMETER[j];
@@ -1118,8 +1124,8 @@
     return inside;
   }
   function airfieldSurfaceAt(x,y,margin=0) {
-    if (x<MILITARY_AREA.x0-margin||x>MILITARY_AREA.x1+margin||
-        y<MILITARY_AREA.y0-margin||y>20+margin) return false;
+    if (!sovietContains(x,y,margin) && (x<MILITARY_AREA.x0-margin||x>MILITARY_AREA.x1+margin||
+        y<MILITARY_AREA.y0-margin||y>20+margin)) return false;
     return AIRFIELD_SURFACES.some(({kind,bounds:b,points})=>{
       if (kind==='white'||kind==='yellow'||x<b.x0-margin||x>b.x1+margin||y<b.y0-margin||y>b.y1+margin) return false;
       for (let i=0;i<points.length;i++) {
@@ -1130,7 +1136,7 @@
     });
   }
   function airfieldGrade(x,y) {
-    const {x0,x1,y0,y1}=MILITARY_AREA;
+    const {x0,x1,y0,y1}=sovietContains(x,y,40)?SOVIET_AREA:MILITARY_AREA;
     return Math.max(0,Math.min(1,(x-x0+36)/70,(x1-x+36)/70,(y-y0+36)/70,(y1-y+92)/86));
   }
   function airfieldCanalDepth(x,y) {
@@ -1181,6 +1187,7 @@
   airfieldMember('airfield-apache-b','apache',1555,-581,9.5,10.4,{angle:Math.PI});
   for (const [i,x] of [411,644,877,1110,1343,1576].entries()) {
     airfieldNew('airfield-aircraft-'+i,'aircraft',x,-1495,9.9,11.2,{angle:Math.PI,blocked:true});
+    if(i===5) airfieldMember('airfield-f35','expedition-airfield-f35',1220,-715,15.7,12.43,{angle:Math.PI/2,blocked:true,fallback:'expedition-airfield-aircraft'});
   }
   for (const [i,[x,y]] of [[-88,-631],[113,-631],[285,-631],[-88,-462],[113,-462],[285,-462],[-95,-342],[101,-342],[309,-339]].entries()) {
     airfieldNew('airfield-barracks-'+i,'barracks',x,y,9.42,5.67,{angle:i===8?Math.PI/2:0,blocked:true});
@@ -1292,6 +1299,20 @@
       members: AIRFIELD_FEATURES,
     },
     {
+      id:'military-soviet',name:'苏军军事基地',biome:'wilds',chunk:[-15,-11],crates:0,
+      members:[
+        {id:'soviet-gate',asset:'expedition-airfield-gatehouse',cover:[4.0,4.0],station:true},
+        {id:'soviet-su35',asset:'expedition-airfield-su35',fallback:'expedition-airfield-aircraft',cover:[21.9,18.86]},
+        {id:'soviet-hangar',asset:'expedition-airfield-hangar',cover:[14,12]},
+        {id:'soviet-radar',asset:'expedition-airfield-dish',cover:[5.0,5.0],far:true},
+        {id:'soviet-barracks',asset:'expedition-airfield-barracks',cover:[9.42,5.67]},
+        {id:'soviet-depot',asset:'expedition-airfield-service',cover:[7.02,5.58]},
+        {id:'soviet-watch',asset:'expedition-airfield-guard-tower',cover:[3.7,3.7],far:true},
+        {id:'soviet-patrol-a',asset:'expedition-npc-patrol',faction:'enemy',span:[.92,.4]},
+        {id:'soviet-patrol-b',asset:'expedition-npc-patrol',faction:'enemy',span:[.92,.4],far:true},
+      ],
+    },
+    {
       id: 'wasteland', name: '荒野区', biome: 'wilds', chunk: [18, 3], crates: 2,
       members: [
         { id: 'wasteland-shelter', asset: 'expedition-trail-shelter', scale: 1.4, cover: [6.0, 4.1], station: true },
@@ -1334,6 +1355,7 @@
   }
   function anchorArea(region) {
     if (region.id === 'military') return MILITARY_AREA;
+    if (region.id === 'military-soviet') return SOVIET_AREA;
     const [cx, cy] = region.chunk;
     return {
       x0: (cx - 1) * CHUNK_SIZE, y0: (cy - 1) * CHUNK_SIZE,
@@ -1344,6 +1366,12 @@
     const region = OUTER_REGIONS.find(item => item.id === regionId);
     if (!region) return null;
     if (region.id === 'military') return militaryAirfieldLayout(seed,region);
+    if (region.id === 'military-soviet') {
+      const points=[[-3712,-2290],[-3712,-2792],[-3712,-3050],[-4030,-3070],[-4020,-2750],[-3380,-2800],[-3420,-2365],[-3850,-2420],[-3540,-2420]];
+      const members=region.members.map((m,i)=>{const [x,y]=points[i];const [w,h]=m.span||m.cover;return {...m,x,y,z:round2(terrainHeight(x,y,seed)),angle:0,span:{w,h},cover:m.cover?{w,h}:null,box:{w:w*15,h:h*15},radius:Math.hypot(w,h)*7.5,chunk:chunkKey(chunkCoord(x),chunkCoord(y))};});
+      const crates=[];
+      const gate=members[0];return {id:region.id,name:region.name,biome:region.biome,chunk:region.chunk,area:SOVIET_AREA,members,crates,missing:[],station:{id:'military-soviet-station',x:gate.x,y:gate.y,asset:gate.asset,name:region.name}};
+    }
     const area = anchorArea(region);
     const center = { x: region.chunk[0] * CHUNK_SIZE + CHUNK_SIZE / 2, y: region.chunk[1] * CHUNK_SIZE + CHUNK_SIZE / 2 };
     const roads = [];
@@ -1398,7 +1426,7 @@
       best.used = true;
       const item = {
         id: member.id, asset: member.asset, fallback: member.fallback || null, procedural: member.procedural || null,
-        role: member.role || 'prop',
+        role: member.role || 'prop', ...(member.faction ? {faction:member.faction} : {}),
         x: best.x, y: best.y, angle: 0, scale: member.scale || 1, lift: member.lift || 0,
         radius, coverRadius: member.cover ? round2(coverHalf(member) * 1.15) : 0,
         span: member.span ? { w: member.span[0], h: member.span[1] } : null,
@@ -1486,7 +1514,394 @@
     occupancyCache.set(cacheKey, list);
     return list;
   }
-  function regionAtPoint(x, y) {
+
+  const SETTLEMENT_MACRO = 6 * CHUNK_SIZE;
+  const SETTLEMENT_PAD = 120;
+  const RARE_SETTLEMENT_MACRO = 3 * SETTLEMENT_MACRO;
+  const settlementCache = new Map();
+  const byMacro = (x) => Math.floor(x / SETTLEMENT_MACRO);
+  const overlaps = (a,b,pad=0) => a.x0 < b.x1+pad && a.x1 > b.x0-pad && a.y0 < b.y1+pad && a.y1 > b.y0-pad;
+  function settlementKind(random) {
+    const v=random(); return v<.54?'village':v<.85?'town':v<.95?'city':'base';
+  }
+  function generatedSettlement(seed,mx,my,rare=false) {
+    seed>>>=0;
+    const templates=global.ExpeditionSettlementContent?.templates;
+    if(!templates||rare&&!global.ExpeditionRareCityPrototype)return null;
+    const id=(rare?'os3:':'os2:')+seed+':'+chunkKey(mx,my);
+    if(settlementCache.has(id))return settlementCache.get(id);
+    const random=mulberry32(hashParts(['settlement-v1',seed,mx,my]));
+    const kind=rare?'city':settlementKind(random),template=rare?global.ExpeditionRareCityPrototype:templates[kind];
+    const infected=random()<.30;
+    const radius=template?.radius, halfW=template?.halfWidth||radius, halfH=template?.halfHeight||radius;
+    const grid=rare?RARE_SETTLEMENT_MACRO:SETTLEMENT_MACRO;
+    let result=null;
+    if(Number.isFinite(radius)&&radius>0&&radius<=(rare?1600:600)&&random()<(rare?.16:.82)){
+      const heightGrid=new Map(),biomeGrid=new Map();
+      const hgrid=(ix,iy)=>{
+        const key=chunkKey(ix,iy);let v=heightGrid.get(key);
+        if(v===undefined){v=gridValue(seed,ix,iy);heightGrid.set(key,v);}return v;
+      };
+      const baseHeight=(x,y)=>{
+        const gx=x/TERRAIN_GRID,gy=y/TERRAIN_GRID,x0=Math.floor(gx),y0=Math.floor(gy);
+        const sx=smooth(gx-x0),sy=smooth(gy-y0);
+        return round2(lerp(lerp(hgrid(x0,y0),hgrid(x0+1,y0),sx),lerp(hgrid(x0,y0+1),hgrid(x0+1,y0+1),sx),sy)*TERRAIN_HEIGHT);
+      };
+      const baseBiome=(cx,cy)=>{
+        const key=chunkKey(cx,cy);let v=biomeGrid.get(key);
+        if(v===undefined){v=biomeV2At(seed,cx,cy);biomeGrid.set(key,v);}return v;
+      };
+      const keep=[{x0:0,y0:0,x1:CORE_MAP.w,y1:CORE_MAP.h},EXTENSIONS.town,...OUTER_REGIONS.map(regionArea)];
+      const meadow=({1:[-3582,63408],7:[-78590,86416],20261205:[-45822,54160]})[seed];
+      if(meadow)keep.push({x0:meadow[0]-780,x1:meadow[0]+780,y0:meadow[1]-780,y1:meadow[1]+780});
+      if(!rare){
+        const parent=generatedSettlement(seed,Math.floor(mx/3),Math.floor(my/3),true);
+        if(parent)keep.push(parent.area);
+      }
+      const marginX=halfW+SETTLEMENT_PAD,marginY=halfH+SETTLEMENT_PAD;
+      for(let i=0;i<(rare?56:32);i++){
+        const x=Math.round(mx*grid+marginX+(grid-2*marginX)*random()),y=Math.round(my*grid+marginY+(grid-2*marginY)*random());
+        const area={x0:x-halfW,y0:y-halfH,x1:x+halfW,y1:y+halfH};
+        if(keep.some(rect=>overlaps(area,rect,160)))continue;
+        if(area.x0<OUTER_RIVER.x1+100&&area.x1>OUTER_RIVER.x0-100)continue;
+        let dry=true;
+        for(let cy=chunkCoord(area.y0);cy<=chunkCoord(area.y1)&&dry;cy++)
+          for(let cx=chunkCoord(area.x0);cx<=chunkCoord(area.x1);cx++)
+            if(['wetland','river'].includes(baseBiome(cx,cy))){dry=false;break;}
+        if(!dry)continue;
+        // Coarse checks of the whole clearing plus exact support footprints for the models.
+        let good=true;
+        for(let a=-2;a<=2&&good;a++)for(let b=-2;b<=2;b++){
+          const px=x+halfW*a/2,py=y+halfH*b/2,z=baseHeight(px,py);
+          if(Math.max(Math.abs(z-baseHeight(px+48,py)),Math.abs(z-baseHeight(px,py+48)))>7.0){good=false;break;}
+        }
+        if(!good)continue;
+        const rows=[...template.members,...(infected?template.infectedMarkers||[]:[])];
+        for(const m of rows){
+          const px=x+m.dx,py=y+m.dy,sx=m.w*7.5,sy=m.h*7.5;
+          const points=[[-sx,-sy],[-sx,sy],[sx,-sy],[sx,sy],[0,0]].map(([a,b])=>baseHeight(px+a,py+b));
+          if(Math.max(...points)-Math.min(...points)>(rare?16:12)){good=false;break;}
+        }
+        if(!good)continue;
+        const name=(infected?'感染·':'')+(rare?'外围大城市':template.name);
+        const chunk=chunkOf(x,y);
+        const member=(m,npc=false)=>{
+          const px=x+m.dx,py=y+m.dy,p=chunkOf(px,py),w=m.w||.9,h=m.h||.5;
+          return {id:id+'/'+m.slot,asset:npc&&infected?'expedition-infected':m.asset,
+            x:px,y:py,z:baseHeight(px,py),angle:m.angle||0,scale:m.scale||1,lift:m.lift||0,chunk:chunkKey(p.cx,p.cy),
+            cover:m.blocked===false?null:{w,h},box:{w:w*15,h:h*15},radius:Math.hypot(w,h)*7.5,
+            part:m.part||null,wallShell:!!m.wallShell,faction:infected?undefined:m.faction,
+            generated:true,region:id,regionName:name};
+        };
+        result={id,kind,variant:infected?'infected':'ordinary',name,macro:[mx,my],area,x,y,
+          chunk:[chunk.cx,chunk.cy],members:[...rows.map(m=>member(m)),...template.npcs.map(m=>member(m,true))],
+          crates:template.crates.map(m=>({id:id+'/'+m.slot,x:x+m.dx,y:y+m.dy,name:name+'物资箱',region:id})),
+          biome:biomeV2At(seed,chunk.cx,chunk.cy),sizeTier:rare?'campaign':'local',
+          districts:rare?template.districts:undefined,
+          roads:(template.roads||[
+            {from:{x:-halfW-40,y:0},to:{x:halfW+40,y:0},width:32},
+            {from:{x:0,y:-halfH-40},to:{x:0,y:halfH+40},width:32},
+          ]).map(r=>({width:r.width,from:{x:r.from.x+x,y:r.from.y+y},to:{x:r.to.x+x,y:r.to.y+y}}))};
+        break;
+      }
+    }
+    if(settlementCache.size>=512)settlementCache.delete(settlementCache.keys().next().value);
+    settlementCache.set(id,result); return result;
+  }
+  function settlementsNear(seed,x,y,distance=0){
+    const query={x0:x-distance-1,x1:x+distance+1,y0:y-distance-1,y1:y+distance+1}, out=[];
+    for(let my=byMacro(query.y0);my<=byMacro(query.y1);my++)for(let mx=byMacro(query.x0);mx<=byMacro(query.x1);mx++){
+      const site=generatedSettlement(seed,mx,my); if(site&&overlaps(query,site.area))out.push(site);
+    }
+    for(let my=Math.floor(query.y0/RARE_SETTLEMENT_MACRO);my<=Math.floor(query.y1/RARE_SETTLEMENT_MACRO);my++)
+      for(let mx=Math.floor(query.x0/RARE_SETTLEMENT_MACRO);mx<=Math.floor(query.x1/RARE_SETTLEMENT_MACRO);mx++){
+        const site=generatedSettlement(seed,mx,my,true);if(site&&overlaps(query,site.area))out.push(site);
+      }
+    return out;
+  }
+  function settlementById(seed,id){
+    const hit=/^os([23]):(\d+):(-?\d+),(-?\d+)(?:\/[a-z0-9-]+)?$/.exec(id);
+    return hit&&+hit[2]===(seed>>>0)?generatedSettlement(seed,+hit[3],+hit[4],hit[1]==='3'):null;
+  }
+  function settlementMembersForChunk(seed,cx,cy){
+    const key=chunkKey(cx,cy);
+    return settlementsNear(seed,(cx+.5)*CHUNK_SIZE,(cy+.5)*CHUNK_SIZE,CHUNK_SIZE/2)
+      .flatMap(site=>site.members.filter(m=>m.chunk===key));
+  }
+  function settlementOccupancy(seed,cx,cy){
+    return settlementsNear(seed,(cx+.5)*CHUNK_SIZE,(cy+.5)*CHUNK_SIZE,CHUNK_SIZE/2+230)
+      .flatMap(site=>[...site.members,...site.crates.map(c=>({...c,box:{w:18,h:18},radius:9}))]);
+  }
+  function discoveredSettlements(seed,ids){
+    return [...new Set(ids||[])].map(id=>settlementById(seed,id)).filter(Boolean);
+  }
+
+
+
+
+  // Roads are planned once per seed in this release's finite serviced region.
+  // Mesh/physics/map queries then consume precisely the same clipped geometry.
+  const ROAD_GRID=72, ROAD_LIMIT=9216, CONNECTOR_WIDTH=42, ROAD_PAD=CONNECTOR_WIDTH/2+9;
+  const roadPlans=new Map();
+  function clipConnector(a,b,bounds) {
+    let enter=0,leave=1;
+    for(const [start,diff,min,max] of [[a.x,b.x-a.x,bounds.x0,bounds.x1],[a.y,b.y-a.y,bounds.y0,bounds.y1]]){
+      if(!diff){if(start<min||start>max)return null;continue;}
+      const p=(min-start)/diff,q=(max-start)/diff;
+      enter=Math.max(enter,Math.min(p,q));leave=Math.min(leave,Math.max(p,q));
+      if(leave-enter<1e-9)return null;
+    }
+    const at=t=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+    return {from:at(enter),to:at(leave),startCap:enter===0,endCap:leave===1};
+  }
+  function* buildRoadPlan(seed){
+    const startTime=global.performance?.now?.()||0;
+    const min=-ROAD_LIMIT,max=ROAD_LIMIT,N=Math.floor((max-min)/ROAD_GRID)+1,total=N*N;
+    const blocked=new Uint8Array(total),heights=new Float32Array(total),parent=new Int32Array(total),anchorIndex=new Int32Array(total);
+    parent.fill(-2);anchorIndex.fill(-1);
+    const xOf=k=>min+(k%N)*ROAD_GRID, yOf=k=>min+Math.floor(k/N)*ROAD_GRID;
+    const gid=(x,y)=>y*N+x;
+    const grid=(v)=>Math.round((v-min)/ROAD_GRID);
+    const range=(a,b)=>[Math.max(0,Math.ceil((a-min)/ROAD_GRID)),Math.min(N-1,Math.floor((b-min)/ROAD_GRID))];
+    const chunkMin=chunkCoord(min)-5,chunkSpan=chunkCoord(max)-chunkMin+6;
+    const keyFor=(x,y)=>(chunkCoord(y)-chunkMin)*chunkSpan+chunkCoord(x)-chunkMin;
+    const solid=new Array(chunkSpan*chunkSpan), wet=new Uint8Array(chunkSpan*chunkSpan);
+    wet.fill(2);
+    const tb=Math.floor(min/TERRAIN_GRID)-3,ts=Math.ceil(max/TERRAIN_GRID)-tb+4;
+    const samples=new Float64Array(ts*ts);samples.fill(NaN);
+    const sample=(x,y)=>{
+      const k=(y-tb)*ts+x-tb;let h=samples[k];
+      if(!Number.isFinite(h)){h=gridValue(seed,x,y);samples[k]=h;}return h;
+    };
+    const height=(x,y)=>{
+      const gx=x/TERRAIN_GRID,gy=y/TERRAIN_GRID,ix=Math.floor(gx),iy=Math.floor(gy),a=smooth(gx-ix),b=smooth(gy-iy);
+      return round2(lerp(lerp(sample(ix,iy),sample(ix+1,iy),a),lerp(sample(ix,iy+1),sample(ix+1,iy+1),a),b)*TERRAIN_HEIGHT);
+    };
+    const box=(x0,y0,x1,y1)=>{
+      const r={x0,y0,x1,y1};
+      for(let cy=chunkCoord(y0);cy<=chunkCoord(y1);cy++)for(let cx=chunkCoord(x0);cx<=chunkCoord(x1);cx++){
+        const key=(cy-chunkMin)*chunkSpan+cx-chunkMin;(solid[key]??=[]).push(r);
+      }
+      const [left,right]=range(x0,x1),[top,bottom]=range(y0,y1);
+      for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++)blocked[gid(x,y)]=1;
+    };
+    // Do not create crossings over the real outer water band or alter existing core routes.
+    box(0,0,CORE_MAP.w,CORE_MAP.h);
+    box(OUTER_RIVER.x0-ROAD_PAD,min-100,OUTER_RIVER.x1+ROAD_PAD,max+100);
+    for(const a of [MILITARY_AREA,SOVIET_AREA])box(a.x0-ROAD_PAD,a.y0-ROAD_PAD,a.x1+ROAD_PAD,a.y1+ROAD_PAD);
+    const addFootprint=m=>{
+      if(!m.box||m.kind==='crate')return;
+      const ca=Math.abs(Math.cos(m.angle||0)),sa=Math.abs(Math.sin(m.angle||0));
+      const w=(ca*m.box.w+sa*m.box.h)/2+ROAD_PAD,h=(sa*m.box.w+ca*m.box.h)/2+ROAD_PAD;
+      box(m.x-w,m.y-h,m.x+w,m.y+h);
+    };
+    yield;
+    for(const m of outerOccupancy(seed))addFootprint(m);
+    yield;
+    const sites=[], q=ROAD_LIMIT-4*ROAD_GRID, boxSite={x0:-q,x1:q,y0:-q,y1:q};
+    for(const rare of [false,true]){
+      const gs=rare?RARE_SETTLEMENT_MACRO:SETTLEMENT_MACRO;
+      for(let my=Math.floor(-q/gs);my<=Math.floor(q/gs);my++)for(let mx=Math.floor(-q/gs);mx<=Math.floor(q/gs);mx++){
+        const s=generatedSettlement(seed,mx,my,rare);
+        if(s&&overlaps(boxSite,s.area)&&s.roads.length)sites.push(s);
+        yield;
+      }
+    }
+    for(const s of sites)for(const m of s.members)if(m.cover&&m.box.w*m.box.h>450)addFootprint(m);
+    const legacy=({1:[-3582,63408],7:[-78590,86416],20261205:[-45822,54160]})[seed];
+    if(legacy&&Math.max(...legacy.map(Math.abs))<=max+1000)box(legacy[0]-780,legacy[1]-780,legacy[0]+780,legacy[1]+780);
+    const wetAt=(x,y)=>{
+      const k=keyFor(x,y);let v=wet[k];
+      if(v===2){v=['river','wetland'].includes(biomeV2At(seed,chunkCoord(x),chunkCoord(y)))?1:0;wet[k]=v;}
+      return v===1;
+    };
+    const clear=(x,y)=>!wetAt(x,y)&&!(solid[keyFor(x,y)]||[]).some(r=>x>=r.x0&&x<=r.x1&&y>=r.y0&&y<=r.y1);
+    const intersectsSolid=(a,b)=>{
+      for(let cy=chunkCoord(Math.min(a.y,b.y));cy<=chunkCoord(Math.max(a.y,b.y));cy++)
+        for(let cx=chunkCoord(Math.min(a.x,b.x));cx<=chunkCoord(Math.max(a.x,b.x));cx++){
+          const k=(cy-chunkMin)*chunkSpan+cx-chunkMin;
+          if(solid[k]?.some(r=>clipConnector(a,b,r)))return true;
+        }
+      return false;
+    };
+    const pass=(a,b)=>{
+      if(!clear(a.x,a.y)||!clear(b.x,b.y)||intersectsSolid(a,b))return false;
+      const parts=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/18));
+      let prev=height(a.x,a.y);
+      for(let i=1;i<=parts;i++){
+        const x=a.x+(b.x-a.x)*i/parts,y=a.y+(b.y-a.y)*i/parts,z=height(x,y);
+        if(Math.abs(z-prev)>4.2||!clear(x,y))return false;prev=z;
+      }return true;
+    };
+    for(let k=0;k<total;k++){
+      if((k&511)===0)yield;
+      if(blocked[k])continue;const x=xOf(k),y=yOf(k);
+      if(wetAt(x,y))blocked[k]=1;else heights[k]=height(x,y);
+    }
+    const fixed=[];
+    const putOld=(cx,cy,axis,road)=>{
+      if(!road||!districtRoadEnabled(cx,cy,axis))return;
+      const cont=(a,b)=>chunkHasRoads(a,b)&&districtRoadEnabled(a,b,axis);
+      const dx=axis==='x'?1:0,dy=axis==='y'?1:0,d=Math.hypot(road.to.x-road.from.x,road.to.y-road.from.y)||1;
+      const offset=Math.min(.45,46/d),a=cont(cx-dx,cy-dy)?0:offset,b=cont(cx+dx,cy+dy)?1:1-offset;
+      for(let i=0;i<=8;i++){const t=a+(b-a)*i/8;fixed.push({x:road.from.x+(road.to.x-road.from.x)*t,y:road.from.y+(road.to.y-road.from.y)*t,kind:'fixed-district-road',chunk:[cx,cy],axis});}
+    };
+    for(let cy=-18;cy<=19;cy++)for(let cx=-20;cx<=29;cx++){
+      if((cx&7)===0)yield;
+      if(!chunkHasRoads(cx,cy))continue;
+      const roads=generateChunk(seed,cx,cy).roads;
+      putOld(cx,cy,'x',roads.horizontal);putOld(cx,cy,'y',roads.vertical);
+    }
+    const queue=new Int32Array(total);let head=0,tail=0;
+    const node=k=>({x:xOf(k),y:yOf(k)});
+    const nearby=(p,steps,filter)=>{
+      let best=-1,distance=Infinity;
+      const ix=grid(p.x),iy=grid(p.y);
+      if(ix<0||iy<0||ix>=N||iy>=N)return -1;
+      for(let y=Math.max(0,iy-steps);y<=Math.min(N-1,iy+steps);y++)for(let x=Math.max(0,ix-steps);x<=Math.min(N-1,ix+steps);x++){
+        const k=gid(x,y),v=node(k),d=(v.x-p.x)**2+(v.y-p.y)**2;
+        if(d<distance&&!blocked[k]&&filter(k)&&pass(v,p)){best=k;distance=d;}
+      }return best;
+    };
+    for(const [i,p] of fixed.entries()){
+      if((i&31)===0)yield;
+      const k=nearby(p,1,k=>parent[k]===-2);
+      if(k>=0){parent[k]=-1;anchorIndex[k]=i;queue[tail++]=k;}
+    }
+    const offsets=[[0,-1],[-1,0],[1,0],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
+    const canCross=(a,b)=>{
+      if(Math.abs(heights[a]-heights[b])>Math.hypot(xOf(a)-xOf(b),yOf(a)-yOf(b))*.205)return false;
+      const u=node(a),v=node(b);
+      if(intersectsSolid(u,v))return false;
+      const allowance=Math.hypot(v.x-u.x,v.y-u.y)*.25*.29;
+      let prev=heights[a];
+      for(const t of [.25,.5,.75,1]){
+        const x=u.x+(v.x-u.x)*t,y=u.y+(v.y-u.y)*t,z=t===1?heights[b]:height(x,y);
+        if(Math.abs(z-prev)>allowance||!clear(x,y))return false;
+        prev=z;
+      }return true;
+    };
+    while(head<tail){
+      if((head&511)===0)yield;
+      const k=queue[head++],x=k%N,y=Math.floor(k/N);
+      for(const [dx,dy] of offsets){
+        const nx=x+dx,ny=y+dy;if(nx<0||nx>=N||ny<0||ny>=N)continue;
+        const n=gid(nx,ny);
+        if(blocked[n]||parent[n]!==-2||!canCross(k,n))continue;
+        parent[n]=k;queue[tail++]=n;
+      }
+    }
+    const byChunk=new Map(),connections=new Map(),used=new Set(),unconnected=[];
+    const publish=(id,a,b,settlementId,networkRole=null)=>{
+      if(used.has(id)||Math.hypot(a.x-b.x,a.y-b.y)<.1)return;used.add(id);
+      for(let cy=chunkCoord(Math.min(a.y,b.y));cy<=chunkCoord(Math.max(a.y,b.y));cy++)
+        for(let cx=chunkCoord(Math.min(a.x,b.x));cx<=chunkCoord(Math.max(a.x,b.x));cx++){
+          const part=clipConnector(a,b,chunkBounds(cx,cy));if(!part)continue;
+          const key=chunkKey(cx,cy);if(!byChunk.has(key))byChunk.set(key,[]);
+          byChunk.get(key).push({id:id+'@'+key,parentId:id,...part,originalFrom:a,originalTo:b,width:CONNECTOR_WIDTH,
+            kind:'settlement-connector',settlementId,...(networkRole?{networkRole}:{})});
+        }
+    };
+    for(const site of sites){
+      yield;
+      const ends=site.roads.flatMap(r=>[r.from,r.to]);
+      let entry=null,k=-1,best=Infinity;
+      for(const p of ends){
+        const n=nearby(p,1,k=>parent[k]!==-2);
+        if(n<0)continue;
+        let steps=0;for(let t=n;parent[t]>=0;t=parent[t])steps++;
+        const d=steps*ROAD_GRID+Math.hypot(xOf(n)-p.x,yOf(n)-p.y);
+        if(d<best){best=d;entry=p;k=n;}
+      }
+      if(k<0){unconnected.push(site.id);continue;}
+      const points=[entry,node(k)];
+      publish('entry:'+site.id,entry,points[1],site.id);
+      while(parent[k]>=0){
+        const n=parent[k],a=node(k),b=node(n);
+        publish('trunk:'+k+'>'+n,a,b,site.id);points.push(b);k=n;
+      }
+      const target=fixed[anchorIndex[k]];points.push({x:target.x,y:target.y});
+      publish('join:'+k,node(k),target,site.id);
+      connections.set(site.id,{settlementId:site.id,from:entry,target,points,width:CONNECTOR_WIDTH});
+    }
+    // Physical missing link between the authored base east road and the east side of the old rural
+    // street component. The core part uses the public east exit, outside the southern base wall.
+    // The streamed half is accepted only if it reaches the real trimmed old-road geometry.
+    let baseSpur=null;
+    const baseTie={x:725,y:760,kind:'core-main-road'};
+    const pavedRural=fixed.filter(a=>roadRegionAtChunk(a.chunk[0],a.chunk[1])==='rural'&&a.x<=-120&&a.x>=-1152&&a.y>=705);
+    for(const y of [1100,1120,1144,1172,1200]){
+      if(baseSpur)break;
+      const roadCorner={x:725,y},checkStart={x:-2,y};
+      for(const westernX of [-480,-540,-600,-660,-720]){
+        const turn={x:westernX,y};
+        if(!pass(checkStart,turn))continue;
+        const candidates=pavedRural.filter(a=>Math.hypot(a.x-turn.x,a.y-turn.y)<=440)
+          .sort((a,b)=>Math.hypot(a.x-turn.x,a.y-turn.y)-Math.hypot(b.x-turn.x,b.y-turn.y));
+        const target=candidates.find(a=>pass(turn,a));
+        if(!target)continue;
+        const split={x:0,y};
+        const points=[baseTie,roadCorner,split,turn,target];
+        for(let n=1;n<points.length;n++)publish('base-spur:'+n,points[n-1],points[n],'core-base-rural','base-spur');
+        baseSpur={from:baseTie,target,points,width:CONNECTOR_WIDTH};
+        break;
+      }
+    }
+    return {byChunk,connections,baseSpur,unconnected,planned:sites.length,edges:used.size,reached:tail,
+      buildMs:startTime?(global.performance?.now?.()||startTime)-startTime:null};
+  }
+  const preparingRoads=new Map();
+  function keepRoadPlan(seed,plan){
+    if(roadPlans.size>=2)roadPlans.delete(roadPlans.keys().next().value);
+    roadPlans.set(seed,plan);return plan;
+  }
+  function getRoadPlan(seed){
+    seed>>>=0;
+    if(!roadPlans.has(seed)){
+      const it=buildRoadPlan(seed);let current;
+      do{current=it.next();}while(!current.done);
+      keepRoadPlan(seed,current.value);
+    }
+    return roadPlans.get(seed);
+  }
+  function prepareRoadConnections(seed){
+    seed>>>=0;
+    if(roadPlans.has(seed))return Promise.resolve(true);
+    if(!preparingRoads.has(seed)){
+      const it=buildRoadPlan(seed);
+      const next=()=>new Promise((resolve,reject)=>{
+        const work=()=>{
+          try{
+            const until=(global.performance?.now?.()||Date.now())+6;
+            let current;
+            do{current=it.next();}while(!current.done&&(global.performance?.now?.()||Date.now())<until);
+            if(current.done){keepRoadPlan(seed,current.value);resolve(true);}
+            else setTimeout(work,0);
+          }catch(e){reject(e);}
+        };
+        setTimeout(work,0);
+      });
+      preparingRoads.set(seed,next().finally(()=>preparingRoads.delete(seed)));
+    }
+    return preparingRoads.get(seed);
+  }
+  function roadConnectionsReady(seed){return roadPlans.has(seed>>>0);}
+  function roadConnectionsForChunk(seed,cx,cy){
+    if(Math.max(Math.abs(cx*CHUNK_SIZE),Math.abs(cy*CHUNK_SIZE))>ROAD_LIMIT+CHUNK_SIZE)return [];
+    return roadPlans.get(seed>>>0)?.byChunk.get(chunkKey(cx,cy))||[];
+  }
+  function roadConnectionForSettlement(seed,id){
+    const site=settlementById(seed,id);
+    if(!site||Math.max(Math.abs(site.x),Math.abs(site.y))>ROAD_LIMIT)return null;
+    return getRoadPlan(seed).connections.get(site.id)||null;
+  }
+  function roadBaseSpur(seed){return roadPlans.get(seed>>>0)?.baseSpur||null;}
+  function roadConnectionStats(seed){
+    const {planned,edges,unconnected,reached,buildMs}=getRoadPlan(seed);
+    return {planned,connected:planned-unconnected.length,edges,unconnected:[...unconnected],reached,buildMs,servicedLimit:ROAD_LIMIT};
+  }
+
+  function regionAtPoint(x, y, seed) {
     if(districtContains('town',x,y))return CORE_REGIONS.find(r=>r.id==='town');
     for (const region of CORE_REGIONS) {
       const rect = region.rect;
@@ -1497,14 +1912,14 @@
       const area = regionArea(region);
       if (x >= area.x0 && x <= area.x1 && y >= area.y0 && y <= area.y1) return region;
     }
-    return null;
+    return seed===undefined?null:settlementsNear(seed,x,y).find(s=>x>=s.area.x0&&x<=s.area.x1&&y>=s.area.y0&&y<=s.area.y1)||null;
   }
   function locate(seed, x, y) {
     const point = chunkOf(x, y);
     const core = inCoreChunk(point.cx, point.cy);
     // 核心图是固定 3D 关卡（基地/村镇/河道），地貌统一记为 core，外围才用六类地貌。
     const biome = core ? 'core' : biomeV2At(seed, point.cx, point.cy);
-    const region = regionAtPoint(x, y);
+    const region = regionAtPoint(x, y, seed);
     const district = region ? districtName(seed,region.id,x,y) : null;
     return {
       cx: point.cx, cy: point.cy, inCore: core, biome, biomeLabel: BIOME_LABELS[biome] || biome,
@@ -1524,6 +1939,9 @@
     TOWN_BLOCKS, townExtension, districtBands, DISTRICT_PARTS, DISTRICT_ANCHORS, districtRoadEnabled, districtContains,
     MILITARY_AREA, AIRFIELD_PERIMETER, AIRFIELD_SURFACES, airfieldContains, airfieldSurfaceAt, airfieldGrade, airfieldCanalDepth,
     inCoreChunk, biomeV2At, segmentDistance, boxRoadDistance, generateChunkExtras, regionAtChunk, regionArea, regionLayout,
+    prepareRoadConnections, roadConnectionsReady, roadConnectionsForChunk, roadConnectionForSettlement, roadBaseSpur, roadConnectionStats,
+    SETTLEMENT_MACRO, RARE_SETTLEMENT_MACRO, generatedSettlement, settlementsNear, settlementMembersForChunk, settlementOccupancy, settlementById, discoveredSettlements,
     outerRegionLayouts, outerRegionIndex, outerOccupancy, regionAtPoint, locate, isOuterAuthoredId, chunkHasRoads, roadRegionAtChunk, ROAD_REGIONS,
   });
 })(typeof window !== 'undefined' ? window : globalThis);
+

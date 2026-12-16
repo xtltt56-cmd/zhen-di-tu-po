@@ -96,6 +96,8 @@
 <script src="src/campaign-preview-models.js"></script>
 <script src="src/campaign-preview-projectiles.js"></script>
 <script src="src/expedition-equipment.js"></script>
+<script src="src/expedition-settlement-content.js"></script>
+<script src="src/expedition-rare-city-prototype.js"></script>
 <script src="src/expedition-world.js"></script>
 <script src="src/expedition-cabinet-site.js"></script>
 <script src="src/expedition-village-services.js"></script>
@@ -4280,7 +4282,7 @@ function prepareExpedition(){
   // （真实世界预览 + 当前目标 + 存档物资 + 探索进度 + 完整按键表）；这里只保证读不到存档时不白屏。
   const model={
     mode:'expedition',modeName:'自由远征',title:'自由远征 · 出战准备',views:false,
-    objective:'从基地出发，沿路标走到村镇和河岸栈桥，拾取物资后返回基地，在回收终端入库；核心区之外还有六处地区与六类地貌可以继续深入。',
+    objective:'从基地出发，沿路标走到村镇和河岸栈桥，拾取物资后返回基地，在回收终端入库；核心区之外有固定地标，继续向外还会发现由世界种子生成的聚落。',
     facts:[['路线','基地 → 村镇 → 河岸栈桥 → 返回基地'],['外围','农村 / 城市 / 工厂 / 军事基地 / 荒野区 / 感染区 · 12 处物资箱'],['入库','回收终端按 F 入库'],['存档','独立远征存档，不影响一期']],
     groups:[],
     controls:[['W A S D','移动'],['空格','跳跃（可越过矮石块 / 倒木）'],['F','交互 / 入库 / 砍树'],['T','全图 · 实时跟踪'],['N','显示 / 隐藏小地图'],['Esc','关闭全图 / 暂停']],

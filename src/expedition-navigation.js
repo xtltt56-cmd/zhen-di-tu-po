@@ -20,7 +20,7 @@
   const C = {
     fog: '#091316', panel: '#0e1b1df2', edge: '#4f7f76', soft: '#335650',
     title: '#e9f7ee', muted: '#9dbdb3', gold: '#f3ce84', mint: '#96e3cb',
-    red: '#ffa18d', blue: '#9ed3fa', road: '#ead09a', detour: '#b9ad8c', trail: '#9d9278',
+    red: '#ffa18d', blue: '#9ed3fa', road: '#ead09a', detour: '#b9ad8c', trail: '#9d9278', connector: '#d7b886',
     river: '#4f93ab', riverEdge: '#8fd0e2', crate: '#ffd978', station: '#8fd0e2',
   };
 
@@ -119,7 +119,7 @@
   let cache = null;
   function ensureCache(list, seed, world) {
     if (!cache || cache.list !== list || cache.len !== list.length || cache.tail !== list.at(-1) || cache.seed !== seed) {
-      cache = { list, len: list.length, tail: list.at(-1), seed, g: geometry(list, seed, world), terrain: new Map(), airfield:null };
+      cache = { list, len: list.length, tail: list.at(-1), seed, g: geometry(list, seed, world), terrain: new Map(), connections: new Map(), airfield:null };
     }
     return cache;
   }
@@ -241,6 +241,27 @@
           const rs = cache.terrain.get(k);
           for(const [road,axis] of [[rs.horizontal,'x'],[rs.vertical,'y']]){
             if(road&&world.districtRoadEnabled(i,j,axis))stroke(ctx,[road.from,road.to],t,C.trail,1);
+          }
+        }
+      }
+      if (opt.connectors && world.roadConnectionsForChunk &&
+          (!world.roadConnectionsReady || world.roadConnectionsReady(s.seed))) {
+        // Use authored world segments, not straight lines to nearby settlement centres.
+        // This pass stays inside the existing explored-cell and map-extent clip.
+        const chunks = new Set(), segments = new Set();
+        for (const cell of visible) {
+          const start = world.chunkOf(cell.x, cell.y);
+          const end = world.chunkOf(cell.x + CELL - 1, cell.y + CELL - 1);
+          for (let i = start.cx; i <= end.cx; i++) for (let j = start.cy; j <= end.cy; j++) {
+            const k = i + ',' + j;
+            if (chunks.has(k)) continue;
+            chunks.add(k);
+            if (!cache.connections.has(k)) cache.connections.set(k, world.roadConnectionsForChunk(s.seed, i, j) || []);
+            for (const r of cache.connections.get(k)) {
+              if (r?.kind !== 'settlement-connector' || segments.has(r.id)) continue;
+              segments.add(r.id);
+              stroke(ctx, [r.from, r.to], t, C.connector, clamp(r.width * t.scale * .28, 1.35, 3.2));
+            }
           }
         }
       }
@@ -476,6 +497,19 @@
     label(ctx, '自由远征 · 世界地图', PX + 22, PY + 33, 20, C.title, 'left', true);
     label(ctx, '北 ↑　未探索区域保留迷雾', PX + PW - 22, PY + 32, 13, C.muted, 'right');
 
+    if (o.world.roadConnectionsForChunk) {
+      const titleEnd = PX + 22 + widthOf(ctx, '自由远征 · 世界地图', 20, true);
+      const fogStart = PX + PW - 22 - widthOf(ctx, '北 ↑　未探索区域保留迷雾', 13, false);
+      const legendW = 18 + widthOf(ctx, '聚落接路', 12, false);
+      const room = fogStart - titleEnd;
+      const x = Math.round(room >= legendW + 24
+        ? (titleEnd + fogStart - legendW) / 2 : PX + (PW - legendW) / 2);
+      const oneRow = room >= legendW + 24;
+      const y = PY + (oneRow ? 32 : 11);
+      ctx.fillStyle = C.connector; ctx.fillRect(x, y - 5, 12, 2);
+      label(ctx, '聚落接路', x + 18, y, oneRow ? 12 : 10, C.title);
+    }
+
     const sideW = 258, headH = 48, footH = 44;
     const m = { x: PX + 20, y: PY + headH, w: PW - 20 - 20 - sideW - 18, h: PH - headH - footH };
     const side = { x: PX + PW - 20 - sideW, y: PY + headH, w: sideW, h: PH - headH - footH };
@@ -488,7 +522,7 @@
     const t = { scale, tx: q => m.x + m.w / 2 + (q - cx) * scale, ty: q => m.y + m.h / 2 + (q - cy) * scale };
     v.scale = scale; v.rect = m;
 
-    paintWorld(ctx, m, t, d, o, { grid: true, roadWidth: clamp(scale * 7, 1.6, 4.5), labels: true, mark: clamp(scale * 1.6, .9, 1.6) });
+    paintWorld(ctx, m, t, d, o, { grid: true, connectors: true, roadWidth: clamp(scale * 7, 1.6, 4.5), labels: true, mark: clamp(scale * 1.6, .9, 1.6) });
     ctx.strokeStyle = C.soft; ctx.lineWidth = 1; ctx.strokeRect(m.x + .5, m.y + .5, m.w - 1, m.h - 1);
 
     const px = clamp(t.tx(p.x), m.x + 10, m.x + m.w - 10), py = clamp(t.ty(p.y), m.y + 10, m.y + m.h - 10);

@@ -62,7 +62,7 @@
     'expedition-yard-service-truck','expedition-yard-service-truck-far','expedition-orchard-tree','expedition-orchard-tree-far'];
   const HY_DISTRICTS=['hy-town','hy-city','hy-factory','hy-outpost','hy-homestead'];
   const HY_SITE=['hy-site','hy-repairs'];
-  const AIRFIELD_MODELS=['hangar','maintenance','barracks','service','tower','radome','dish','mast','fuel','aircraft','cargo','wall','guard-tower','gatehouse']
+  const AIRFIELD_MODELS=['f35','su35','hangar','maintenance','barracks','service','tower','radome','dish','mast','fuel','aircraft','cargo','wall','guard-tower','gatehouse']
     .map(key=>'expedition-airfield-'+key);
   const EXPEDITION_IDLE_MODELS=new Set(['expedition-npc','expedition-npc-resident','expedition-npc-patrol','expedition-npc-clerk','expedition-infected']);
   const EXPEDITION_KEY='PreviewExpeditionAssetData';
@@ -224,7 +224,9 @@
       'ground',...PROP_MODELS,
     ];
     // These vehicle sidecars improve visuals only; the campaign has a low-detail 3D substitute.
-    return loadAssets([...new Set(names)],progress,{allowVehicleFallback:true,selectedActor:selected||null}).then(library=>{
+    const libraryReady=loadAssets([...new Set(names)],progress,{allowVehicleFallback:true,selectedActor:selected||null});
+    const roadReady=mode==='expedition'?Promise.resolve().then(()=>global.ExpeditionMode?.prepareRoads?.()):null;
+    return Promise.all([libraryReady,roadReady]).then(([library])=>{
       if(selected&&!library.assets[selected])throw Error('出战角色模型未就绪，请重新选择或重试。');
       if(mode==='expedition'&&!library.assets['expedition-terrain'])throw Error('远征地形未就绪，请重试。');
       return library;
@@ -295,6 +297,8 @@
         encoded=await loadSidecar(['expedition-'+name+'.js','ExpeditionHY_'+name.slice(3)],18000);
       }else if(HY_SITE.includes(name)){
         encoded=(await cached('hy-site-pack',()=>loadVendor('expedition-airfield-hy.js',()=>global.ExpeditionAirfieldHY,18000),19000))[name];
+      }else if(name==='expedition-airfield-f35'||name==='expedition-airfield-su35'){
+        encoded=(await cached('hy-aircraft-pack',()=>loadVendor('expedition-hy-aircraft.js',()=>global.ExpeditionHYAircraft,5500),6500))[name];
       }else if(AIRFIELD_MODELS.includes(name)){
         encoded=(await cached('expedition-airfield-pack',()=>loadVendor('expedition-airfield-assets.js',()=>global.PreviewExpeditionAirfieldData,5500),6500))[name];
       }else if(isExpedition(name)){
@@ -1087,6 +1091,21 @@
       models.ball(terrain,i%2?0x677052:0x536143,treeX,1.85,treeZ,.68,1.0,.61);
       models.ball(terrain,0x596646,treeX+.33,2.22,treeZ+.19,.57,.68,.54)
     }
+    // The fixed core GLB is not part of outsideCore streaming. Read just
+    // the bounded western spur chunks for this one core overlay and its
+    // decorative scatter mask. Never filter layout.props or layout.covers.
+    const coreSpurWorld=layout.streaming?global.ExpeditionWorld:null;
+    const coreSpurSeed=Number.isFinite(layout.seed)?layout.seed:coreSpurWorld?.CORE_SEED;
+    const coreSpurBlocks=[];
+    if(coreSpurWorld?.roadConnectionsReady?.(coreSpurSeed)===true){
+      for(let cy=2;cy<=4;cy++)for(let cx=0;cx<=2;cx++){
+        const roads=coreSpurWorld.roadConnectionsForChunk(coreSpurSeed,cx,cy)
+          .filter(r=>r.networkRole==='base-spur'&&r.kind==='settlement-connector');
+        if(roads.length)coreSpurBlocks.push({cx,cy,roads});
+      }
+    }
+    const coreSpurMask=(x,y)=>coreSpurBlocks.some(({roads})=>roads.some(r=>
+      coreSpurWorld.segmentDistance(x,y,r)<r.width*.5+16));
     const scatter=layout.props&&assets['hy-repairs']?new Map():null;
     const foliageRoutes=[[layout.road,49],[layout.flank,20],[layout.bypass,44]];
     const scatterCount=Math.min(480,Math.round(120*layout.level.w*layout.level.h/(1500*1120)));
@@ -1094,6 +1113,7 @@
     for (let i=0;i<scatterCount;i++) {
       const dx=(i*719+27)%(layout.level.w-10), dz=(i*491+109)%(layout.level.h-10);
       const px=dx*SCALE, pz=dz*SCALE;
+      if(coreSpurMask(dx,dz))continue;
       if (scatterCovers.some(p=>Math.hypot(dx-p.x,dz-p.y)<p.r+10)) continue;
       if (layout.river&&dx>layout.river.x0-24&&dx<layout.river.x1+24&&dz<layout.river.y1+24) continue;
       if(trenchCuts.some(t=>px>=t.x0-.55&&px<=t.x1+.55&&pz>=t.z0-.55&&pz<=t.z1+.55))continue;
@@ -1486,7 +1506,38 @@
       if(layout.official&&!asset?.visualHeight)return 1.43;
       return asset?.visualHeight??SceneScale.metre*(vehicle?SceneScale.height[unit.type]:SceneScale.infantry)
     }
+    function fitExpeditionAircraft(asset) {
+      // Fit the airframe uniformly; scaling the rotor hierarchy per-axis
+      // distorts the helicopter and turns a rotating disc into an oval.
+      const model=asset.root;
+      if(!model.getObjectByName('Hull_Mesh'))asset.rotors?.[0]?.scale.multiplyScalar(.72);
+      model.updateMatrixWorld(true);
+      const bounds=new T.Box3().setFromObject(model,true);
+      const size=bounds.getSize(new T.Vector3());
+      const hullMesh=model.getObjectByName('Hull_Mesh');
+      const hullBounds=new T.Box3();
+      if(hullMesh)hullBounds.setFromObject(hullMesh,true);
+      else for(const part of model.children){
+        if(!asset.rotors?.includes(part))hullBounds.expandByObject(part,true);
+      }
+      const hullSize=hullBounds.getSize(new T.Vector3());
+      if (![hullSize.x,size.y].every(n=>Number.isFinite(n)&&n>0))return asset;
+      const limitX=SceneScale.hull('apache').w*SCALE;
+      const limitY=SceneScale.metre*SceneScale.height.apache;
+      // Shared visual allowance keeps parked silhouettes clear at the two fixed bays.
+      const fit=.84*Math.min(limitX/hullSize.x,limitY/size.y);
+      const root=models.group();
+      model.scale.multiplyScalar(fit);
+      model.position.y-=bounds.min.y*fit;
+      root.add(model);
+      asset.root=root;
+      asset.visualHeight=size.y*fit;
+      asset.visualSize=[size.x*fit,asset.visualHeight,size.z*fit];
+      asset.pickHeight=asset.visualHeight*.60;
+      return asset;
+    }
     function fitVehicle(asset,key,modelKey){
+      if(!layout.official&&key==='apache')return fitExpeditionAircraft(asset);
       if(layout.official&&!asset.authoredChassis)return asset;
       const size=restSize(asset.root,modelKey),type=key==='cm34'?'apc':key;
       // Measure the rolling hull separately from optional decorative attachments.
@@ -1521,6 +1572,16 @@
         }
         for(const x of [-.57,.57])for(const z of [-.45,.45])models.ball(r,0x282727,x,.20,z,.22,.20,.12);
         return fitVehicle({root:r,pickHeight:.58,wheels:[],detailed:false},key,key+'-neutral-fallback');
+      }
+      // The primary Expedition preload can omit the legacy Humvee; its optional
+      // higher-detail sidecar must always have the existing 3D Humvee fallback.
+      if(vehicle&&key==='humvee'&&!assets.humvee&&!assets[detailedModels.humvee]){
+        const simple=models.humvee();
+        simple.root.traverse(node=>{
+          node.userData.rest=node.quaternion.clone();
+          if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}
+        });
+        return fitVehicle({...simple,detailed:false},key,'humvee-fallback');
       }
       if(vehicle&&!assets[key]&&Object.hasOwn(sidecars,key)){
         const simplified=key==='apache'?models.apache():models.tracked(key);
@@ -1711,7 +1772,9 @@
         const list = [];
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
           for (const member of index.get(world.chunkKey(cx + dx, cy + dy)) || []) list.push(member);
+          for (const member of world.settlementMembersForChunk(streamSeed,cx+dx,cy+dy)) list.push(member);
         }
+        if(padCache.size>=512)padCache.delete(padCache.keys().next().value);
         padCache.set(key, list);
       }
       return padCache.get(key);
@@ -2303,7 +2366,7 @@
       const regionIndex = world.outerRegionIndex ? world.outerRegionIndex(seed) : new Map();
       const ambient = new Map(), ambientPlans = new Map();
       const wildlife = global.ExpeditionWildlife?.create({
-        seed, world, activationRadius:1, generatedAreasForChunk:()=>[],
+        seed, world, activationRadius:1, generatedAreasForChunk:({cx,cy})=>world.settlementsNear(seed,(cx+.5)*world.CHUNK_SIZE,(cy+.5)*world.CHUNK_SIZE,world.CHUNK_SIZE*.6).map(site=>site.area),
         fixedAreas:[],
         isWalkable:({x,y})=>{const p=world.chunkOf(x,y);return !!outsideCore(world.chunkBounds(p.cx,p.cy));}
       });
@@ -2518,11 +2581,13 @@
         shader.fragmentShader='varying float leafMask;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',
           '#include <alphatest_fragment>\nif(leafMask < .99 && fract(dot(floor(gl_FragCoord.xy),vec2(.75487766,.56984029)))>leafMask) discard;');
       };
-      function hyPlanting(group,bounds,geo,ground,membersNearby) {
+      function hyPlanting(group,bounds,geo,ground,membersNearby,onConnector=()=>false) {
         if(!hyKit||bounds.x1<-1024||bounds.x0>=2048||bounds.y0>=256||bounds.y1<=-2816)return;
         const batches=new Map(),zone=hyZoneAt(bounds.x0+128,bounds.y0+128);
         const rand=(n,salt)=>hash2(Math.floor(bounds.x0)+n*23+salt,Math.floor(bounds.y0)+n*41+salt*13);
         const put=(name,x,y,r,angle)=>{
+          const roadRoom=(name==='tree'?25:name==='shrub'?13:10)*r;
+          if(onConnector(x,y,roadRoom))return;
           const src=hyPart('native_'+name);
           if(!src?.isMesh||!src.geometry.attributes.color)return;
           const foot=ground.sample(x,y)??groundMeshHeight(x,y);
@@ -2579,6 +2644,89 @@
         const entry=scenery.get(key);
         if(entry){terrain.remove(entry.root);for(const g of entry.owned)g.dispose();scenery.delete(key);}
       }
+      // A single spatially indexed centerline controls the ribbon and the natural
+      // prop/collider mask. Never trim the authored covers or terrain around it.
+      const connectorChunkCache=new Map();
+      function connectorSegments(cx,cy){
+        if(world.roadConnectionsReady?.(seed)===false)return [];
+        const key=world.chunkKey(cx,cy);
+        if(connectorChunkCache.has(key))return connectorChunkCache.get(key);
+        const rows=(world.roadConnectionsForChunk?.(seed,cx,cy)||[]).filter(row=>
+          row?.kind==='settlement-connector'&&
+          [row.from?.x,row.from?.y,row.to?.x,row.to?.y,row.width].every(Number.isFinite)&&
+          row.width>0&&Math.hypot(row.to.x-row.from.x,row.to.y-row.from.y)>.01);
+        if(connectorChunkCache.size>=96)connectorChunkCache.delete(connectorChunkCache.keys().next().value);
+        connectorChunkCache.set(key,rows);
+        return rows;
+      }
+      function addConnectorSurface(group,owned,rows,cx,cy){
+        if(!rows.length)return;
+        const ends=new Map(),style=roadStyleFor('rural'),tile=style.tile;
+        for(const road of rows){
+          const {from,to,width}=road,dx=to.x-from.x,dy=to.y-from.y;
+          const size=Math.hypot(dx,dy),points=roadPoints(from,to,Math.max(1,Math.ceil(size/10)));
+          // World-aligned texture phase within a straight segment: the two
+          // independently loaded halves of a chunk seam use the same UVs.
+          const phase=(from.x*dx+from.y*dy)/size;
+          const shoulder=ribbonMeshLocal(points,width+10,.023,style.shoulder,5,style.tile,'',phase);
+          const surface=ribbonMeshLocal(points,width,.048,style.surface,5,style.tile,'',phase);
+          shoulder.mesh.name='settlement-connector-shoulder:'+road.id;
+          surface.mesh.name='settlement-connector:'+road.id;
+          group.add(shoulder.mesh,surface.mesh);owned.push(shoulder.geometry,surface.geometry);
+          for(const [p,cap,sign] of [[from,road.startCap,1],[to,road.endCap,-1]]){
+            if(cap===false)continue;
+            // Own a bend/end once, including when it lies precisely on a
+            // chunk seam. The round join fills the normal wedges of the two
+            // straight ribbons and matches the line-distance clearance.
+            const chunk=world.chunkOf(p.x,p.y);
+            if(chunk.cx!==cx||chunk.cy!==cy)continue;
+            const key=p.x.toFixed(4)+','+p.y.toFixed(4),prior=ends.get(key);
+            const dir=[dx/size,dy/size],ray=[dir[0]*sign,dir[1]*sign];
+            if(!prior)ends.set(key,{p,width,dir,rays:[ray]});
+            else {prior.rays.push(ray);prior.width=Math.max(prior.width,width);}
+          }
+        }
+        if(!ends.size)return;
+        const pos=[],uv=[],idx=[],box=world.chunkBounds(cx,cy);
+        for(const {p,width,dir,rays} of ends.values()){
+          const same=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<1e-4;
+          const joins=rays.filter((a,i)=>rays.findIndex(b=>same(a,b))===i);
+          if(Math.min(Math.abs(p.x-box.x0),Math.abs(p.x-box.x1),Math.abs(p.y-box.y0),Math.abs(p.y-box.y1))<.001){
+            for(let y=cy-1;y<=cy+1;y++)for(let x=cx-1;x<=cx+1;x++){
+              if(x===cx&&y===cy)continue;
+              for(const r of connectorSegments(x,y))for(const [end,other,cap] of [[r.from,r.to,r.startCap],[r.to,r.from,r.endCap]]){
+                if(cap===false||Math.hypot(end.x-p.x,end.y-p.y)>.001)continue;
+                const n=Math.hypot(other.x-p.x,other.y-p.y),a=[(other.x-p.x)/n,(other.y-p.y)/n];
+                if(!joins.some(b=>same(a,b)))joins.push(a);
+              }
+            }
+          }
+          // A clipped seam or ordinary straight grid segment needs no cap.
+          // The existing road at a terminal is itself the connecting surface.
+          if(joins.length<2||joins.length===2&&joins[0][0]*joins[1][0]+joins[0][1]*joins[1][1]<-.995)continue;
+          const add=(x,y)=>{
+            pos.push(x*SCALE,streamHeightAtGame(x,y)+.051,y*SCALE);
+            uv.push(.5+(-dir[1]*(x-p.x)+dir[0]*(y-p.y))/width,(x*dir[0]+y*dir[1])/tile);
+          };
+          const base=pos.length/3,radius=width*.5;
+          add(p.x,p.y);
+          for(let i=0;i<16;i++){const a=i*Math.PI/8;add(p.x+Math.cos(a)*radius,p.y+Math.sin(a)*radius);}
+          for(let i=0;i<16;i++)idx.push(base,base+1+(i+1)%16,base+1+i);
+        }
+        if(!idx.length)return;
+        const geom=new T.BufferGeometry();
+        geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+        geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals();
+        const mesh=new T.Mesh(geom,style.surface);mesh.name='settlement-connector-junction:'+world.chunkKey(cx,cy);
+        mesh.receiveShadow=true;group.add(mesh);owned.push(geom);
+      }
+      function connectorMask(cx,cy){
+        if(!world.roadConnectionsForChunk)return ()=>false;
+        const nearby=[];
+        for(let y=cy-1;y<=cy+1;y++)for(let x=cx-1;x<=cx+1;x++)nearby.push(...connectorSegments(x,y));
+        if(!nearby.length)return ()=>false;
+        return (x,y,room=12)=>nearby.some(r=>world.segmentDistance(x,y,r)<r.width*.5+5+room);
+      }
       function addStreetSurface(group,geometries,data,cx,cy){
         // 只有「有建筑的地区」铺路：荒野地貌与荒野区不再出现小路；路面按地区风格区分。
         const roadRegion = typeof world.roadRegionAtChunk === 'function' ? world.roadRegionAtChunk(cx, cy) : null;
@@ -2624,6 +2772,7 @@
             // 放远镜头后，屏幕边缘可越过 3×3 活动区。远景接上相同路面和建筑，
             // 保持游戏逻辑的区块数、探索标记和碰撞范围不变。
             const bx=cx+i,by=cy+j;
+            addConnectorSurface(root,owned,connectorSegments(bx,by),bx,by);
             if(nearStreet&&world.chunkHasRoads(bx,by)){
               addStreetSurface(root,owned,chunkData(bx,by),bx,by);
               for(const member of regionIndex.get(key)||[]){
@@ -2894,9 +3043,9 @@
 
 
 
-      function ribbonMeshLocal(points, widthGame, yOffset, material, columns = 3, tileGame = 96, aligned = '') {
+      function ribbonMeshLocal(points, widthGame, yOffset, material, columns = 3, tileGame = 96, aligned = '', uvStart = 0) {
         const positions = [], uvs = [], indices = [];
-        let travelled = 0;
+        let travelled = uvStart;
         for (let i = 0; i < points.length; i++) {
           const p = points[i], prev = points[Math.max(0, i - 1)], next = points[Math.min(points.length - 1, i + 1)];
           if (i > 0) travelled += Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y);
@@ -3476,7 +3625,7 @@
         const bounds = data.bounds;
         if (!outsideCore(bounds)) return;
         const biome = world.biomeV2At ? world.biomeV2At(seed, cx, cy) : data.biome;
-        const members = regionIndex.get(key) || [];
+        const members = (regionIndex.get(key)||[]).concat(world.settlementMembersForChunk(seed,cx,cy));
         felledNow = felledSet();
         const regionIds = [...new Set(members.map(member => member.region))];
         const group = new T.Group();
@@ -3531,6 +3680,33 @@
         geometries.push(ground.geometry);
         addAirfieldSurfaces(group,bounds,geometries);
         addStreetSurface(group,geometries,data,cx,cy);
+        addConnectorSurface(group,geometries,connectorSegments(cx,cy),cx,cy);
+        const onConnector=connectorMask(cx,cy);
+        const localSites=world.settlementsNear(seed,(bounds.x0+bounds.x1)/2,(bounds.y0+bounds.y1)/2,world.CHUNK_SIZE/2+110);
+        const onLocalLane=(x,y)=>localSites.some(s=>s.sizeTier==='local'
+          ?(Math.abs(x-s.x)<36&&y>s.area.y0-100&&y<s.area.y1+100)
+            ||(Math.abs(y-s.y)<36&&x>s.area.x0-100&&x<s.area.x1+100)
+          :s.roads.some(r=>{
+          const a=r.from,b=r.to,pad=r.width/2+19;
+          return a.x===b.x?Math.abs(x-a.x)<pad&&y>Math.min(a.y,b.y)&&y<Math.max(a.y,b.y)
+            :Math.abs(y-a.y)<pad&&x>Math.min(a.x,b.x)&&x<Math.max(a.x,b.x);
+        }));
+        for(const site of localSites){
+          const style=roadStyleFor(site.variant==='infected'?'infected':site.kind==='village'?'rural':'town');
+          const addLane=(start,end,center,axis,width,lane)=>{
+            if(end-start<3)return;
+            const a=axis==='x'?{x:start,y:center}:{x:center,y:start},b=axis==='x'?{x:end,y:center}:{x:center,y:end};
+            const points=roadPoints(a,b,Math.max(2,Math.ceil((end-start)/16)));
+            const ribbon=ribbonMeshLocal(points,width,axis==='x'?.044:.032,style.surface,5,style.tile);
+            ribbon.mesh.name='seed-settlement-lane:'+site.id+':'+lane;
+            group.add(ribbon.mesh);geometries.push(ribbon.geometry);
+          };
+          for(const [lane,r] of site.roads.entries()){
+            const {from:a,to:b,width}=r;
+            if(a.y===b.y&&a.y>=bounds.y0&&a.y<bounds.y1)addLane(Math.max(bounds.x0,Math.min(a.x,b.x)),Math.min(bounds.x1,Math.max(a.x,b.x)),a.y,'x',width,lane);
+            if(a.x===b.x&&a.x>=bounds.x0&&a.x<bounds.x1)addLane(Math.max(bounds.y0,Math.min(a.y,b.y)),Math.min(bounds.y1,Math.max(a.y,b.y)),a.x,'y',width,lane);
+          }
+        }
         // 外圈河道：河床已在地形里下切，水面沿水带随河床起伏，只渲染不参与碰撞。
         if (biome === 'river' && world.OUTER_RIVER) {
           const river = world.OUTER_RIVER;
@@ -3554,17 +3730,17 @@
         // 地区占 3×3 区块，成员可能落在相邻区块，所以按区块外扩 220 单位收集。
         const village = villages?.beginChunk(seed, cx, cy);
         const nativeOccupancy = world.outerOccupancy ? world.outerOccupancy(seed) : [];
-        const occupancy = village ? nativeOccupancy.concat(village.footprints) : nativeOccupancy;
+        const occupancy = nativeOccupancy.concat(world.settlementOccupancy(seed,cx,cy),village?.footprints||[]);
         const placed = occupancy
           .filter(item => item.x > bounds.x0 - 220 && item.x < bounds.x1 + 220 && item.y > bounds.y0 - 220 && item.y < bounds.y1 + 220)
           .map(item => ({ x: item.x, y: item.y, r: (item.radius || 40) + 6, box: item.box }));
         // 挪位后的落点必须仍在区块内、且不压到道路上。
-        hyPlanting(group,bounds,geometries,ground,placed);
-        const reserved = (x,y) => world.airfieldContains(x,y) || world.airfieldSurfaceAt(x,y,20)
+        hyPlanting(group,bounds,geometries,ground,placed,onConnector);
+        const reserved = (x,y) => onLocalLane(x,y) || onConnector(x,y) || world.airfieldContains(x,y) || world.airfieldSurfaceAt(x,y,20)
           || (zone&&hyWeight(zone,x,y)>.2);
         const accept = (px, py) => !reserved(px,py) && !onGeneratedRoad(data, px, py) && px > bounds.x0 + 6 && px < bounds.x1 - 6 && py > bounds.y0 + 6 && py < bounds.y1 - 6;
         for (const object of data.objects) {
-          if (onGeneratedRoad(data, object.x, object.y)||reserved(object.x,object.y)) { roadSkipped++; continue; }
+          if (onGeneratedRoad(data, object.x, object.y)||reserved(object.x,object.y)||onConnector(object.x,object.y,/tree/i.test(object.kind)?23:13)) { roadSkipped++; continue; }
           const safeRock=wetlandSiteEnabled && object.id==='v2:rock:20261205:8,11:003' && accept(object.x,object.y+32)
             ? {...object, y:object.y+32} : object;
           addProp(props, safeRock, covers, placeholderKinds, biome, geometries, placed, accept);
@@ -3572,7 +3748,7 @@
         // 二期地貌装饰：按区块附加的 dune/芦苇/栈道/泥滩等，编号 100+ 起，不影响旧契约对象。
         const extras = world.generateChunkExtras ? world.generateChunkExtras(seed, cx, cy) : [];
         for (const object of extras) {
-          if (reserved(object.x,object.y)||onGeneratedRoad(data,object.x,object.y)) { roadSkipped++; continue; }
+          if (reserved(object.x,object.y)||onGeneratedRoad(data,object.x,object.y)||onConnector(object.x,object.y,/tree/i.test(object.kind)?23:13)) { roadSkipped++; continue; }
           addProp(props, object, covers, placeholderKinds, biome, geometries, placed, accept, village);
         }
         village?.flush(placed, covers, accept);
@@ -3773,6 +3949,11 @@
 
       loadGroundPhotos();
       buildFrontier();
+      if(coreSpurBlocks.length){
+        const coreSpur=new T.Group();coreSpur.name='core-west-road-spur';
+        for(const {cx,cy,roads} of coreSpurBlocks)addConnectorSurface(coreSpur,frontierGeometries,roads,cx,cy);
+        terrain.add(coreSpur);
+      }
       hyLanding();
       const initial = global.ExpeditionMode?.probe?.()?.player || layout.entry;
       update(initial.x, initial.y);
