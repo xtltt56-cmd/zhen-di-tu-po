@@ -297,7 +297,7 @@
       trip: 0, stored: 0, scrap: 0, coins: 0, repairKits: 0,
       picked: [], dismantled: [], bridgeRepaired: false, toolTaken: false, shopBought: [],
       explored: [], lastDeposit: null, completedTrips: 0, failedTrips: 0, lastFailure: null,
-      visitedRegions: [], visitedBiomes: [], settlementsVisited: [],
+      visitedRegions: [], visitedBiomes: [], settlementsVisited: [], observations: [],
       felled: [], treeHp: {}, infectedCivilians: {}, defeatedNpcs: [],
     };
   }
@@ -329,6 +329,7 @@
           (dynamicSeedId(id,next.seed)) ||
           (id.startsWith(ambientPrefix) && /^-?\d+,-?\d+\/\d+$/.test(id.slice(ambientPrefix.length))))))]
       : [];
+    next.observations=Array.isArray(next.observations)?[...new Set(next.observations.filter(id=>typeof id==='string'&&dynamicSeedId(id,next.seed)))]:[];
     const conversions = next.infectedCivilians;
     next.infectedCivilians = conversions && typeof conversions === 'object' && !Array.isArray(conversions)
       ? Object.fromEntries(Object.entries(conversions).filter(([id, entry]) =>
@@ -488,12 +489,13 @@
     return outerCache;
   }
 
-  const dynamicId = id => /^os[23]:\d+:-?\d+,-?\d+(?:\/[a-z0-9-]+)?$/.test(id);
+  const dynamicId = id => /^os[23]:\d+:-?\d+,-?\d+(?:\/[a-z0-9-]+)?$/.test(id)
+    || /^os4:\d+:[a-z]+:(?:ordinary|infected)(?::[a-z0-9-]+)?(?:\/[a-z0-9-]+)?$/.test(id);
   const dynamicSeedId=(id,seed)=>dynamicId(id)&&id.split(':',3)[1]===String(seed);
   function allOuterData() {
     const fixed=outerData(),world=global.ExpeditionWorld;
     const discovered=world?.discoveredSettlements?.(worldSeed,state?.settlementsVisited)||[];
-    return discovered.length?{...fixed,layouts:fixed.layouts.concat(discovered)}:fixed;
+    return discovered.length?{...fixed,layouts:fixed.layouts.concat(discovered),stations:fixed.stations.concat(discovered.flatMap(s=>s.services||[]))}:fixed;
   }
   let dynamicKey='',nearSettlements=[],dynamicLoot=[];
   function refreshDynamic(player) {
@@ -1407,6 +1409,17 @@
       return { key: 'F', text: state.repairKits > 0 ? `修桥 · 消耗 1 个修理包（${state.repairKits}）` : '栈桥缺板 · 需要修理包（可在工作台制作或摊亭购买）', action: state.repairKits > 0 ? 'repair' : null };
     }
     // 外围六类地区的交互站：城市可购买、工厂可拆解，其余为地区提示。
+    for(const site of nearSettlements){
+      if(site.variant!=='ordinary'||!site.services?.length||player.inVehicle)continue;
+      for(const station of site.services){
+        if(!near(player,station,station.service==='observe'?12:32))continue;
+        const bc=global.BattleCollision;
+        if(bc&&worldCovers.some(body=>body.hp>0&&Number.isFinite(bc.segmentContact(player,station,bc.shape(body),4))))continue;
+        if(station.service==='buy')return {key:'F',text:site.name+' · 购买'+SHOP[0].name+' '+SHOP[0].price+' 货币（余额 '+state.coins+'）',action:'buy',station:station.id};
+        if(station.service==='dismantle')return {key:'F',text:site.name+' · '+(carriedCount()>0?'拆解一件物资':'背包为空'),action:carriedCount()>0?'dismantle':null,station:station.id};
+        if(station.service==='observe'||station.service==='survey')return {key:'F',text:site.name+' · '+(state.observations.includes(station.id)?'已记录':'记录观测结果'),action:'observe-site',station:station.id,region:site.id};
+      }
+    }
     for (const station of outerData().stations) {
       if (!near(player, station, 78)) continue;
       const rule = OUTER_STATION_RULES[station.region];
@@ -1472,6 +1485,15 @@
       runtime.refresh();
       message(`制作完成 · 修理包 ${state.repairKits} 个 · 废料 ${state.scrap}`);
       return true;
+    }
+    if(prompt.action==='observe-site'){
+      const site=global.ExpeditionWorld?.settlementById(worldSeed,prompt.region);
+      if(!site||state.observations.includes(prompt.station)){message('这一处已记录');return false;}
+      const next={...state,observations:[...state.observations,prompt.station]};
+      if(!save(next)){message(lastSaveError);return false;}
+      state=next;
+      message(site.name+(site.kind==='wetland'?' · 水岸、水塘位置已记录':' · 已记录地貌与已探查路线'));
+      runtime.refresh();return true;
     }
     if (prompt.action === 'buy') {
       const item = SHOP[0];
@@ -1558,7 +1580,7 @@
         lastSaveError, archived,
         stage: stageSites().map(site => ({ id: site.id, name: site.name, x: site.x, y: site.y, waiting: waiting(site) })),
         pickups: activePickups().map(p => ({ id: p.id, x: p.x, y: p.y, name: p.site.name })),
-        stations: data.stations, regions: allOuterData().layouts,
+        stations: allOuterData().stations, regions: allOuterData().layouts,
       };
     } finally {
       selectWorld(previousSeed);

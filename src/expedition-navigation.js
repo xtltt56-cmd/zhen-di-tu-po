@@ -24,6 +24,25 @@
     river: '#4f93ab', riverEdge: '#8fd0e2', crate: '#ffd978', station: '#8fd0e2',
   };
 
+  const SITE_TYPES = Object.freeze({
+    village:'村庄', town:'小镇', city:'城市', factory:'工厂', shop:'商店',
+    outpost:'前哨站', wetland:'湿地观测台', usbase:'美军基地', sovietbase:'苏军基地', infection:'感染区',
+  });
+  const MAP_SERVICES = Object.freeze({shop:'交易', observation:'观察', factory:'拆解'});
+  const siteId = (id, data = {}) => {
+    const match = /^os4:(\d+):([a-z]+):(ordinary|infected)(?::[a-z0-9,-]+)*$/.exec(id || '');
+    if (!match) return null;
+    const kind = data.kind || match[2];
+    const faction = String(data.faction || '').toLowerCase();
+    const baseType = faction === 'us' ? 'usbase' : faction === 'soviet' ? 'sovietbase' : kind;
+    const type = ['base','usbase','sovietbase'].includes(kind) ? baseType : kind;
+    const infected = typeof data.infected === 'boolean' ? data.infected : (data.variant || match[3]) === 'infected';
+    return {id, seed:match[1], type, infected};
+  };
+  const showSite = (site, s) => String(s.seed) === site.seed && (s.settlementsVisited || []).includes(site.id);
+  const siteTitle = site => (Object.hasOwn(SITE_TYPES, site.type) ? SITE_TYPES[site.type] : '聚落') +
+    (site.infected && site.type !== 'infection' ? '（感染）' : '');
+
   const key = (x, y) => Math.floor(x / CELL) + ',' + Math.floor(y / CELL);
   const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
   const dir8 = (dx, dy) => ['东', '东南', '南', '西南', '西', '西北', '北', '东北'][((Math.round(Math.atan2(dy, dx) * 4 / Math.PI) % 8) + 8) % 8];
@@ -284,7 +303,7 @@
     // 外围地区范围：游戏内只有范围内有已探索格才画，避免泄露未发现内容。
     // 简报页（opt.allRegions）要先把六处地区的位置告诉玩家，于是未到访的地区也画虚框，
     // 但不画物资箱与交互站，迷雾与隐藏标记的规则不变。
-    const regionBoxes = [];
+    const regionBoxes = [], typedRegions = new Map();
     if(opt.labels&&world?.districtBands){
       // 街区只标注已探索部分。复用地标避让，缩小时只画大区名称。
       for(const id of ['city','town','factory','rural']){
@@ -301,6 +320,11 @@
     for (const region of o.regions || []) {
       const area = region.area;
       if (!area) continue;
+      const typed = siteId(region.id, region);
+      // Unlike fixed legacy regions, a generated settlement's boundary, name and
+      // type must never leak from an explored cell merely touching its footprint.
+      if (typed) typedRegions.set(typed.id, typed);
+      if (typed && !showSite(typed, s)) continue;
       const seen = regionSeen(d, area);
       if (!seen && !opt.allRegions) continue;
       const x0 = t.tx(area.x0), y0 = t.ty(area.y0), w = (area.x1 - area.x0) * t.scale, h = (area.y1 - area.y0) * t.scale;
@@ -311,7 +335,10 @@
         ctx.strokeRect(t.tx(gap.x0)+.5,t.ty(gap.y0)+.5,(gap.x1-gap.x0)*t.scale,(gap.y1-gap.y0)*t.scale);
       }
       ctx.setLineDash([]);
-      if (opt.labels && w >= 24) regionBoxes.push({ name: region.name, x0, y0, w, h, seen });
+      if (opt.labels && w >= 24) regionBoxes.push({
+        name: typed && opt.connectors ? siteTitle(typed) : region.name, x0, y0, w, h, seen,
+        infected: typed?.infected,
+      });
     }
 
     // 栈桥：状态与游戏一致（未修复为断口）。
@@ -331,18 +358,27 @@
     const within = (px, py) => px > m.x - 6 && px < m.x + m.w + 6 && py > m.y - 6 && py < m.y + m.h + 6;
     const hits = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
-    // 交互站（外围地区）：只显示已探索的。
+    const typedServices = [];
+    // 交互站（外围地区）：只显示已探索的。新聚落只接收真实服务，不推断门口。
     for (const st of o.stations || []) {
+      const id = st.region || String(st.id || '').split('/')[0];
+      const typed = typedRegions.get(id) || siteId(id, st);
+      const serviceName = typed && Object.hasOwn(MAP_SERVICES, st.service) ? MAP_SERVICES[st.service] : '';
+      if (typed && (typed.infected || !serviceName ||
+                    !showSite(typed, s) || !d.seen.has(key(st.x, st.y)))) continue;
       if (!show(st)) continue;
       const px = t.tx(st.x), py = t.ty(st.y);
       if (!within(px, py)) continue;
       ctx.beginPath(); ctx.arc(px, py, opt.mark * 3.6, 0, Math.PI * 2);
       ctx.fillStyle = '#0a1517'; ctx.fill();
       ctx.strokeStyle = C.station; ctx.lineWidth = 1.6; ctx.stroke();
+      if (serviceName && opt.connectors) typedServices.push({ px, py, serviceName });
     }
 
     // 待拾取物资箱：只显示已探索的。
     for (const crate of o.pickups || []) {
+      const typed = siteId(String(crate.id || '').split('/')[0]);
+      if (typed && (!showSite(typed, s) || !d.seen.has(key(crate.x, crate.y)))) continue;
       if (!show(crate)) continue;
       const px = t.tx(crate.x), py = t.ty(crate.y);
       if (!within(px, py)) continue;
@@ -402,6 +438,20 @@
           break;
         }
       }
+      // 服务只标记已探索、可交互的真实站点。缩得太小时保留原圆环。
+      for (const { px, py, serviceName } of typedServices) {
+        const tw = widthOf(ctx, serviceName, 12, true);
+        for (const x of [px + 10, px - 10 - tw]) {
+          const box = { x: x - 3, y: py - 10, w: tw + 6, h: 16 };
+          if (box.x < m.x + 2 || box.x + box.w > m.x + m.w - 2 ||
+              box.y < m.y + 2 || box.y + box.h > m.y + m.h - 2 ||
+              placed.some(b => hits(b, box)) || items.some(o => hits(o.box, box))) continue;
+          placed.push(box);
+          ctx.fillStyle = '#0a1517cc'; ctx.fillRect(box.x, box.y, box.w, box.h);
+          label(ctx, serviceName, x, py + 2, 12, C.station, 'left', true);
+          break;
+        }
+      }
       // 地区名：贴在范围框上沿，避开地标标记与已有标签。
       for (const rb of regionBoxes) {
         const tw = widthOf(ctx, rb.name, 12, true);
@@ -413,7 +463,7 @@
           if (placed.some(b => hits(b, box)) || items.some(o => hits(o.box, box))) continue;
           placed.push(box);
           ctx.fillStyle = '#0a1517cc'; ctx.fillRect(box.x, box.y, box.w, box.h);
-          label(ctx, rb.name, c.x, c.y + 12, 12, rb.seen === false ? '#8fa9a2' : '#cfe9df', 'left', true);
+          label(ctx, rb.name, c.x, c.y + 12, 12, rb.infected ? C.red : rb.seen === false ? '#8fa9a2' : '#cfe9df', 'left', true);
           break;
         }
       }

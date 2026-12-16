@@ -1836,13 +1836,17 @@
       }
       let padFactor = 1;
       for (const member of memberPadsNear(point.cx, point.cy)) {
+        if(member.waterCompatible)continue;
         const d = Math.hypot(gx - member.x, gz - member.y) - member.radius;
         if (d < 46) padFactor = Math.min(padFactor, smooth01((d - 6) / 40));
       }
       let natural = (base + relief * padFactor)*(1-grade)+4*grade;
       for(const m of memberPadsNear(point.cx,point.cy)){
-        if(!partFor(m))continue;
-        const edge=Math.max(Math.abs(gx-m.x)-m.box.w*.5,Math.abs(gz-m.y)-m.box.h*.5);
+        // Type-v4 pads grade only measured building footprints; ordinary roads and old regions stay unchanged.
+        const typed=m.region?.startsWith('os4:')&&m.cover&&m.box.w*m.box.h>=2600;
+        if(!partFor(m)&&!typed)continue;
+        const angle=typed?m.angle||0:0, ca=Math.cos(angle), sa=Math.sin(angle), dx=gx-m.x,dz=gz-m.y;
+        const edge=Math.max(Math.abs(dx*ca+dz*sa)-m.box.w*.5,Math.abs(-dx*sa+dz*ca)-m.box.h*.5);
         if(edge<24)natural+=(m.z-natural)*(1-smooth01((edge-7)/17));
       }
       // 道路路基：34 单位内按距离加权取各条路的路基高度，交叉口处平滑过渡不出台阶。
@@ -1920,16 +1924,22 @@
     // Site-specific fit for the verified default wetland. Never supplies floor without a live mesh.
     const wetlandDeckSite=Object.freeze({seed:20261205,cx:8,cy:11,x:2184,y:2848});
     let wetlandDeckFloor=null;
+    const dynamicWetDecks=new Map();
     function footLevel(x,z){
       if (layout.streaming) {
         const ground=streamHeightAtGame(x / SCALE, z / SCALE);
-        if (!wetlandDeckFloor) return ground;
-        const v=(wetlandDeckSite.x*SCALE-x)/SceneScale.metre;
-        const u=(wetlandDeckSite.y*SCALE-z)/SceneScale.metre;
-        let top=null;
-        if (v>=-2.425&&v<-.975&&Math.abs(u)<=.78) top=.35*(v+2.425)/1.45;
-        if (v>=-.975&&v<=.975&&Math.abs(u)<=1.3) top=.35;
-        return top===null?ground:Math.max(ground,wetlandDeckFloor.y+top*SceneScale.metre);
+        let level=ground;
+        const deckTop=(cx,cz,h,a)=>{
+          const dx=x-cx,dz=z-cz;if(Math.abs(dx)>2||Math.abs(dz)>2)return;
+          const c=Math.cos(a),s=Math.sin(a),u=(s*dx-c*dz)/SceneScale.metre,v=(-c*dx-s*dz)/SceneScale.metre;
+          let top=null;
+          if(v>=-2.425&&v<-.975&&Math.abs(u)<=.78)top=.35*(v+2.425)/1.45;
+          if(v>=-.975&&v<=.975&&Math.abs(u)<=1.3)top=.35;
+          if(top!==null)level=Math.max(level,h+top*SceneScale.metre);
+        };
+        if(wetlandDeckFloor)deckTop(wetlandDeckSite.x*SCALE,wetlandDeckSite.y*SCALE,wetlandDeckFloor.y,0);
+        for(const d of dynamicWetDecks.values())deckTop(d.x,d.z,d.y,d.angle);
+        return level;
       }
       return Math.min(TrenchTerrain.elevation(trenchCuts,x,z),CampaignPreviewMap.portalFloor(portals,{x:x/SCALE,y:z/SCALE})??Infinity);
     }
@@ -2520,6 +2530,7 @@
         ground.mesh.name='hy-ground:'+tile.name;
       }
       function hyArchitecture(member,parent,roof,x,y,z,unit){
+        if(member.region?.startsWith('os4:'))return false;
         if(!hySite||!hyKit)return false;
         const kind=member.asset.replace('expedition-airfield-','');
         const seq=Number(member.id.split('-').at(-1))||0;
@@ -3542,6 +3553,17 @@
         }
         // lift 为正表示把模型整体抬高（米），用于原点不在脚底的资产（公告板、拱门）。
         const y = h + (member.lift || 0) * unit;
+        if(member.region?.startsWith('os4:')&&(name===WETLAND_DECK||name===WETLAND_STONES)&&assets[name]){
+          const a=member.angle||0, scale=SceneScale.metre;
+          const dx=Math.cos(a)*2.425*scale,dz=Math.sin(a)*2.425*scale;
+          const floor=groundMeshHeight((x+dx)/SCALE,(z+dz)/SCALE)+.003;
+          const view=cloneProp(name);
+          view.name=member.id;view.scale.set(-scale,scale,scale);
+          view.position.set(x,floor,z);view.rotation.y=Math.PI/2-a;
+          actorProps.add(view);
+          if(name===WETLAND_DECK)dynamicWetDecks.set(member.id,{x,y:floor,z,angle:a});
+          return;
+        }
         if (!assets[name]) {
           // 混元件缺失时改用战役底座里的程序化模型（坦克/装甲车等）：按碰撞盒等比适配并贴地，
           // 这样碰撞体与可见模型严格一致，不会出现「看不见的墙」或人物穿进车体。
@@ -3683,10 +3705,10 @@
         addConnectorSurface(group,geometries,connectorSegments(cx,cy),cx,cy);
         const onConnector=connectorMask(cx,cy);
         const localSites=world.settlementsNear(seed,(bounds.x0+bounds.x1)/2,(bounds.y0+bounds.y1)/2,world.CHUNK_SIZE/2+110);
-        const onLocalLane=(x,y)=>localSites.some(s=>s.sizeTier==='local'
+        const onLocalLane=(x,y)=>localSites.some(s=>s.sizeTier==='local'&&!s.id.startsWith('os4:')
           ?(Math.abs(x-s.x)<36&&y>s.area.y0-100&&y<s.area.y1+100)
             ||(Math.abs(y-s.y)<36&&x>s.area.x0-100&&x<s.area.x1+100)
-          :s.roads.some(r=>{
+          :s.roads.concat((s.shorePath||[]).slice(1).map((p,i)=>({from:s.shorePath[i],to:p,width:20}))).some(r=>{
           const a=r.from,b=r.to,pad=r.width/2+19;
           return a.x===b.x?Math.abs(x-a.x)<pad&&y>Math.min(a.y,b.y)&&y<Math.max(a.y,b.y)
             :Math.abs(y-a.y)<pad&&x>Math.min(a.x,b.x)&&x<Math.max(a.x,b.x);
@@ -3701,7 +3723,8 @@
             ribbon.mesh.name='seed-settlement-lane:'+site.id+':'+lane;
             group.add(ribbon.mesh);geometries.push(ribbon.geometry);
           };
-          for(const [lane,r] of site.roads.entries()){
+          const paths=(site.shorePath||[]).slice(1).map((p,i)=>({from:site.shorePath[i],to:p,width:20}));
+          for(const [lane,r] of site.roads.concat(paths).entries()){
             const {from:a,to:b,width}=r;
             if(a.y===b.y&&a.y>=bounds.y0&&a.y<bounds.y1)addLane(Math.max(bounds.x0,Math.min(a.x,b.x)),Math.min(bounds.x1,Math.max(a.x,b.x)),a.y,'x',width,lane);
             if(a.x===b.x&&a.x>=bounds.x0&&a.x<bounds.x1)addLane(Math.max(bounds.y0,Math.min(a.y,b.y)),Math.min(bounds.y1,Math.max(a.y,b.y)),a.x,'y',width,lane);
@@ -3718,7 +3741,10 @@
           for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
             const x = bounds.x0 + 32 + i * 64, y = bounds.y0 + 32 + j * 64;
             if (onGeneratedRoad(data, x, y) || RELIEF.wetland(x, y) > -9) continue;
-            if (members.some(member => Math.hypot(member.x - x, member.y - y) < member.radius + 52)) continue;
+            if (members.some(member => {
+            const own=member.waterCompatible&&member.protectedPool?.x===x&&member.protectedPool?.y===y;
+            return !own&&Math.hypot(member.x-x,member.y-y)<member.radius+52;
+          })) continue;
             addPool(group, x, y, 46, geometries);
           }
         }
@@ -3812,7 +3838,7 @@
         if(key===world.chunkKey(wetlandDeckSite.cx,wetlandDeckSite.cy)) wetlandDeckFloor=null;
         const record = groups.get(key);
         if (!record) return;
-        for(const id of record.ids)retireDistrict(id);
+        for(const id of record.ids){retireDistrict(id);dynamicWetDecks.delete(id);}
         if (record.villageIds) for(const id of record.villageIds)retireDistrict(id);
         terrain.remove(record.group);
         for (const mixer of record.mixers || []) {

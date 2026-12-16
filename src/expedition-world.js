@@ -1608,7 +1608,7 @@
     if(settlementCache.size>=512)settlementCache.delete(settlementCache.keys().next().value);
     settlementCache.set(id,result); return result;
   }
-  function settlementsNear(seed,x,y,distance=0){
+  function legacySettlementsNear(seed,x,y,distance=0){
     const query={x0:x-distance-1,x1:x+distance+1,y0:y-distance-1,y1:y+distance+1}, out=[];
     for(let my=byMacro(query.y0);my<=byMacro(query.y1);my++)for(let mx=byMacro(query.x0);mx<=byMacro(query.x1);mx++){
       const site=generatedSettlement(seed,mx,my); if(site&&overlaps(query,site.area))out.push(site);
@@ -1619,9 +1619,20 @@
       }
     return out;
   }
-  function settlementById(seed,id){
+  function legacySettlementById(seed,id){
     const hit=/^os([23]):(\d+):(-?\d+),(-?\d+)(?:\/[a-z0-9-]+)?$/.exec(id);
     return hit&&+hit[2]===(seed>>>0)?generatedSettlement(seed,+hit[3],+hit[4],hit[1]==='3'):null;
+  }
+  function settlementsNear(seed,x,y,distance=0){
+    const legacy=legacySettlementsNear(seed,x,y,distance);
+    const q={x0:x-distance-1,x1:x+distance+1,y0:y-distance-1,y1:y+distance+1};
+    return legacy.concat(roadPlans.get(seed>>>0)?.typed?.sites.filter(s=>overlaps(q,s.area))||[]);
+  }
+  const typedSiteId=id=>/^os4:\d+:[a-z]+:(?:ordinary|infected)(?::[a-z0-9-]+)?/.exec(String(id))?.[0];
+  function settlementById(seed,id){
+    const typed=typedSiteId(id);
+    if(typed)return roadPlans.get(seed>>>0)?.typed?.byId.get(typed)||null;
+    return legacySettlementById(seed,id);
   }
   function settlementMembersForChunk(seed,cx,cy){
     const key=chunkKey(cx,cy);
@@ -1847,8 +1858,18 @@
         break;
       }
     }
-    return {byChunk,connections,baseSpur,unconnected,planned:sites.length,edges:used.size,reached:tail,
+    const old={byChunk,connections,baseSpur,unconnected,planned:sites.length,edges:used.size,reached:tail,
       buildMs:startTime?(global.performance?.now?.()||startTime)-startTime:null};
+    const expansion=global.ExpeditionSettlementExpansion;
+    if(expansion){const typed=yield* expansion.plan(global.ExpeditionWorld,seed,old,legacySettlementsNear,legacySettlementById);
+      if(typed){old.typed=typed;
+        for(const [key,pieces] of typed.byRoad){
+          const existing=old.byChunk.get(key);
+          old.byChunk.set(key,existing?existing.concat(pieces):pieces);
+        }
+      }
+    }
+    return old;
   }
   const preparingRoads=new Map();
   function keepRoadPlan(seed,plan){
@@ -1887,13 +1908,18 @@
   }
   function roadConnectionsReady(seed){return roadPlans.has(seed>>>0);}
   function roadConnectionsForChunk(seed,cx,cy){
-    if(Math.max(Math.abs(cx*CHUNK_SIZE),Math.abs(cy*CHUNK_SIZE))>ROAD_LIMIT+CHUNK_SIZE)return [];
+    const limit=global.ExpeditionSettlementExpansion?.limit||ROAD_LIMIT;
+    if(Math.max(Math.abs(cx*CHUNK_SIZE),Math.abs(cy*CHUNK_SIZE))>limit+CHUNK_SIZE)return [];
     return roadPlans.get(seed>>>0)?.byChunk.get(chunkKey(cx,cy))||[];
   }
   function roadConnectionForSettlement(seed,id){
+    const tid=typedSiteId(id);if(tid)return getRoadPlan(seed).typed?.links.get(tid)||null;
     const site=settlementById(seed,id);
     if(!site||Math.max(Math.abs(site.x),Math.abs(site.y))>ROAD_LIMIT)return null;
     return getRoadPlan(seed).connections.get(site.id)||null;
+  }
+  function settlementCoverage(seed){const p=getRoadPlan(seed).typed;
+    return {seed:seed>>>0,entries:p?.entries||[],missing:p?.missing||[],addedCount:p?.addedCount||0};
   }
   function roadBaseSpur(seed){return roadPlans.get(seed>>>0)?.baseSpur||null;}
   function roadConnectionStats(seed){
@@ -1939,7 +1965,7 @@
     TOWN_BLOCKS, townExtension, districtBands, DISTRICT_PARTS, DISTRICT_ANCHORS, districtRoadEnabled, districtContains,
     MILITARY_AREA, AIRFIELD_PERIMETER, AIRFIELD_SURFACES, airfieldContains, airfieldSurfaceAt, airfieldGrade, airfieldCanalDepth,
     inCoreChunk, biomeV2At, segmentDistance, boxRoadDistance, generateChunkExtras, regionAtChunk, regionArea, regionLayout,
-    prepareRoadConnections, roadConnectionsReady, roadConnectionsForChunk, roadConnectionForSettlement, roadBaseSpur, roadConnectionStats,
+    settlementCoverage, prepareRoadConnections, roadConnectionsReady, roadConnectionsForChunk, roadConnectionForSettlement, roadBaseSpur, roadConnectionStats,
     SETTLEMENT_MACRO, RARE_SETTLEMENT_MACRO, generatedSettlement, settlementsNear, settlementMembersForChunk, settlementOccupancy, settlementById, discoveredSettlements,
     outerRegionLayouts, outerRegionIndex, outerOccupancy, regionAtPoint, locate, isOuterAuthoredId, chunkHasRoads, roadRegionAtChunk, ROAD_REGIONS,
   });
